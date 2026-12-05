@@ -1,4 +1,4 @@
-// Serveur local AIRPORT VIP LOGISTICS — fichiers statiques sans cache : node serve.js [port]
+// Serveur local VIP CAR LOGISTICS — fichiers statiques sans cache : node serve.js [port]
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = __dirname, port = +process.argv[2] || 8210;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.hdr': 'application/octet-stream', '.svg': 'image/svg+xml', '.md': 'text/plain; charset=utf-8' };
@@ -13,4 +13,4 @@ http.createServer((req, res) => {
     if (req.method === 'HEAD') return res.end();
     fs.createReadStream(f).pipe(res);
   });
-}).listen(port, '127.0.0.1', () => console.log('AIRPORT VIP LOGISTICS sur http://localhost:' + port));
+}).listen(port, '127.0.0.1', () => console.log('VIP CAR LOGISTICS sur http://localhost:' + port));

@@ -10,9 +10,10 @@ import { playIntro } from './ui/intro.js';
 
 const TIPS = [
   'Une inspection soignée au départ et à l’arrivée protège votre réputation.',
-  'Dans la zone cargo, la vitesse est limitée à 40 km/h : la sécurité aéroport veille.',
-  'Montez la rampe de l’avion lentement, roues bien alignées.',
-  'Un véhicule arrimé fait corps avec l’avion : il ne bougera plus pendant le vol.',
+  'Montez les rampes de la remorque au pas, roues bien dans l’axe.',
+  'Une voiture sanglée fait corps avec la remorque : freinez quand même en douceur, elle pèse lourd.',
+  'Avec l’argent des contrats, achetez une dépanneuse, des camions, des trains, des bateaux…',
+  'Manette : croix bas pour afficher toutes les commandes.',
   'De nuit, pensez aux phares (L) : les clients VIP le remarquent.',
 ];
 
@@ -25,7 +26,7 @@ const game = new Game(engine, audio, input, settings);
 window.AVL = game; // accès console pour le débogage
 
 const loadingEl = document.getElementById('loading');
-loadingEl.innerHTML = `<div class="lg">${LOGO_SVG}<span>NEWGEN STUDIO</span></div><div class="pb"><i id="lpb"></i></div><div class="tip" id="ltip"></div><div class="ttl">AIRPORT VIP LOGISTICS</div>`;
+loadingEl.innerHTML = `<div class="lg">${LOGO_SVG}<span>NEWGEN STUDIO</span></div><div class="pb"><i id="lpb"></i></div><div class="tip" id="ltip"></div><div class="ttl">VIP CAR LOGISTICS</div>`;
 let progress = 0, label = '';
 const setProgress = (k, l) => { progress = k; label = l; const b = document.getElementById('lpb'); if (b) b.style.width = (k * 100) + '%'; const t = document.getElementById('ltip'); if (t) t.textContent = l + ' — ' + TIPS[(Date.now() / 6000 | 0) % TIPS.length]; };
 

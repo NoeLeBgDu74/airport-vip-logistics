@@ -32,7 +32,8 @@ export class Vehicle {
     await v.buildVisual();
     if (opts.static) v.buildStatic(opts); else v.buildPhysics(opts);
     if (v.def.bed && !opts.static) { // dépanneuse : plateau basculant + collision du plateau
-      const cb = v.def.cutBox; if (cb) cutBox(v.mesh, cb.re, cb.zMax, cb.yMin, new Set((v.wheels || []).map(w => w.pivot).filter(Boolean)));
+      const cb = v.def.cutBox; // découpe dans le repère du visuel (le même que celui du plateau : sol = 0, avant = +z)
+      if (cb) cutBox(v.visual, cb.re, cb.zMax, cb.yMin, new Set((v.wheels || []).map(w => w.pivot).filter(Boolean)));
       if (v.def.paintMetal != null) v.mesh.traverse(o => { if (o.isMesh && o.material?.userData?.isPaint) { o.material.metalness = v.def.paintMetal; o.material.roughness = 0.45; o.material.clearcoat = 0.4; } });
       const b = v.def.bed, fb = buildFlatbed(v, b); v.carrier = fb.carrier; v.bedApply = fb.apply;
       fb.carrier.o.deckY = b.top + v.visual.position.y;
@@ -305,6 +306,7 @@ export class Vehicle {
       this.damage = Math.min(100, this.damage + dmg);
       this.deform(_v.clone().sub(this.lastV), dvh);
       this.onImpact?.(this, mag, dmg);
+      if (this.driver) this.game.input.rumble(0.25 + mag / 25, 0.4 + mag / 20, 120 + Math.min(500, mag * 25)); // choc ressenti à la manette
     }
     this.lastV.copy(_v);
     // carburant et distance

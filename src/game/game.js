@@ -67,7 +67,7 @@ export class Game {
     const hdr = await loadHDR('assets/env/venice_sunset_1k.hdr');
     const pm = new THREE.PMREMGenerator(this.engine.renderer); const envMap = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
     this.env = new Environment(this.engine, envMap);
-    step(0.25, 'Construction de l’aéroport');
+    step(0.25, 'Construction de la ville');
     const ctx = { scene: this.scene, phys: this.phys, env: this.env };
     buildAirport(ctx);
     step(0.4, 'Routes, quartier d’affaires et villas');
@@ -86,7 +86,7 @@ export class Game {
     step(0.78, 'Personnages');
     this.player = await Player.create(this); this.player.setActive(false);
     this.client = new ClientNPC(this); await this.client.init();
-    step(0.88, 'Vie de l’aéroport');
+    step(0.88, 'Circulation et passants');
     this.ambient = new Ambient(this); await this.ambient.init();
     this.rig = new CameraRig(this.engine.camera, this.phys);
     this.missions = new MissionManager(this);
@@ -320,6 +320,11 @@ export class Game {
       if (st === 'play' && !this.cine.playing && (this.autoSaveT = (this.autoSaveT ?? 30) - dt) <= 0) { this.autoSaveT = 30; this.save(); } // sauvegarde auto
       // tir de pneus
       const slip = this.current ? this.current.slip : 0; this.audio.tire(slip);
+      // manette : légère vibration en glisse et au rupteur
+      if (this.current && (this.rumbleT = (this.rumbleT || 0) - dt) <= 0) {
+        const c = this.current, red = c.rpm > c.def.redline * 0.96 ? 0.25 : 0;
+        if (slip > 0.15 || red) { this.input.rumble(slip * 0.35, Math.max(slip * 0.6, red), 140); this.rumbleT = 0.12; }
+      }
     }
     // caméra
     const m = inp.mouse();
@@ -428,10 +433,10 @@ export class Game {
 
   // ---------- Cinématiques globales ----------
   playArrival() {
-    const pl = this.plane.group.position, pp = this.player.pos;
+    const pp = this.player.pos, tv = this.trailer?.curPos || V(L.van.x, 0, L.van.z - 7);
     return this.cine.play([
-      { dur: 5, from: [V(-760, 170, -180), V(-50, 0, -330)], to: [V(-430, 110, -110), V(40, 0, -260)], caption: 'AÉROPORT NEWGEN INTERNATIONAL', sub: 'ZONE CARGO', fov: 45 },
-      { dur: 5, pos: t => { const a = 0.9 - t * 0.9; return V(pl.x + Math.cos(a) * 58, 14 - t * 6, pl.z - 28 + Math.sin(a) * 58); }, look: () => V(pl.x, 5, pl.z - 26), fov: 40, caption: 'BOEING 747-8F', sub: 'CARGO AFFRÉTÉ · POSTE 1' },
+      { dur: 5, from: [V(120, 90, 160), V(-40, 0, -40)], to: [V(30, 55, 60), V(-50, 0, -45)], caption: 'VIP CAR LOGISTICS', sub: 'CONVOYAGE DE VOITURES D’EXCEPTION', fov: 45 },
+      { dur: 5, pos: t => { const a = 2.4 - t * 1.1; return V(tv.x + Math.cos(a) * 11, 3.2 - t * 1.2, tv.z + 3 + Math.sin(a) * 11); }, look: () => V(tv.x, 1, tv.z + 3), fov: 42, caption: 'VOTRE FOURGON + REMORQUE', sub: 'RAMPES ET SANGLES · UNE VOITURE PAR TRAJET' },
       { dur: 4.5, from: [V(-30, 2.5, -8), V(-75, 7, -40)], to: [V(-44, 5, -18), V(-75, 12, -38)], caption: this.profile.company.toUpperCase(), sub: 'VOTRE ENTREPRISE · SIÈGE SOCIAL', fov: 50, dof: { focus: 30, aperture: 0.0006 } },
       { dur: 3.5, from: [V(pp.x + 6, 3, pp.z + 7), V(pp.x, 1.5, pp.z)], to: [V(pp.x + 2.5, 2.4, pp.z + 4.5), V(pp.x, 1.4, pp.z)], caption: 'PREMIER CONTRAT', sub: 'RENDEZ-VOUS À LA BORNE DES CONTRATS', fov: 45 },
     ]);

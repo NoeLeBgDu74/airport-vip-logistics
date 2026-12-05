@@ -1,4 +1,4 @@
-# AIRPORT VIP LOGISTICS — NewGen Studio
+# VIP CAR LOGISTICS — NewGen Studio
 
 Simulateur de logistique automobile de luxe en 3D (Three.js + Rapier), pour PC Windows, usage personnel.
 

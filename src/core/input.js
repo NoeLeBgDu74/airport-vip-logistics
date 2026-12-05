@@ -52,6 +52,12 @@ export class Input {
     // stick droit = caméra (comme la souris)
     this.mdx += P.rx * 900 * dt; this.mdy += P.ry * 650 * dt;
   }
+  // vibration (si la manette la gère) : strong = gros moteur, weak = petit moteur, 0..1
+  rumble(strong, weak, ms = 200) {
+    if (this.device !== 'pad' || this.noRumble) return;
+    const gp = [...(navigator.getGamepads?.() || [])].find(g => g && g.connected);
+    gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) }).catch?.(() => {});
+  }
   key(...codes) { return codes.some(c => this.down.has(c) || this.padDown.has(c)); }
   hit(...codes) { return codes.some(c => this.pressed.has(c)); }
   axis() {

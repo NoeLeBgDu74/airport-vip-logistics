@@ -12,7 +12,7 @@ export class Menu {
   show() {
     const last = lastSlot(), ls = last >= 0 ? readSlot(last) : null, acc = readAccount();
     this.el.innerHTML = `<div class="vignette"></div>
-      <div class="brand"><div class="t1">AIRPORT VIP</div><div class="t2">LOGISTICS</div><div class="by">${LOGO_SVG}<span>UN JEU NEWGEN STUDIO</span></div></div>
+      <div class="brand"><div class="t1">VIP CAR</div><div class="t2">LOGISTICS</div><div class="by">${LOGO_SVG}<span>UN JEU NEWGEN STUDIO</span></div></div>
       <nav>
         <button class="mbtn" id="mCont" ${ls ? '' : 'disabled'}>Continuer ${ls ? `<small>${esc(ls.company)} · ${date(ls.saved)}</small>` : '<small>aucune sauvegarde</small>'}</button>
         <button class="mbtn" id="mNew">Nouvelle partie</button>
