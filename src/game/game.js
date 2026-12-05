@@ -188,7 +188,7 @@ export class Game {
     if (this.missionCar) { this.missionCar.dispose(); this.missionCar = null; }
     if (!CATALOG[id]) id = 'ferrari_458';
     const car = await Vehicle.create(this, id, { x: at.x, z: at.z, yaw: at.yaw, paint });
-    car.sound = this.audio.createEngine(car.def.sound);
+    car.sound = this.audio.createCarEngine(car.def.sound, car.def.soundId || id);
     car.onImpact = (v, mag, dmg) => { this.audio.impact(mag / 3.6); if (this.current === v && dmg > 1) this.hud.notify('Choc', `${v.name} endommagée (−${dmg.toFixed(1)} %)`, 'bad'); };
     this.van.onImpact = (v, mag) => this.audio.impact(mag / 3.6);
     this.missionCar = car;

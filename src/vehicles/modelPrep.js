@@ -113,15 +113,22 @@ export function prepareModel(scene, spec) {
   // 4. volant
   let steer = null, seat = null;
   const steerRe = spec.steerName || /steering_?wheel|^steer$|steer_|_steer|geo_steer|volant|wheel_?steer/i;
-  scene.traverse(o => { if (!steer && steerRe.test(o.name) && !/box|column|colonne|pod/i.test(o.name)) steer = o; });
+  // candidats : d'abord les noms explicites (« steering wheel », « volant »), puis les autres ; on garde le premier plausible
+  const cands = [];
+  scene.traverse(o => { if (steerRe.test(o.name) && !/box|column|colonne|pod|link|rack|arm|knuckle/i.test(o.name)) cands.push(o); });
+  cands.sort((a, b) => (/steering_?wheel|volant|^steer$/i.test(b.name) ? 1 : 0) - (/steering_?wheel|volant|^steer$/i.test(a.name) ? 1 : 0));
+  // plausibilité : dans l'habitacle, de la taille d'un volant
+  const plaus = o => { const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()); return s.length() < 1.2 && s.length() > 0.2 && c.y > 0.4 && c.y < height && Math.abs(c.z) < L * 0.4; };
+  steer = cands.find(plaus) || null;
   if (steer) {
-    const sb = new THREE.Box3().setFromObject(steer), sc = sb.getCenter(new THREE.Vector3()), ss = sb.getSize(new THREE.Vector3());
-    // plausibilité : dans l'habitacle, de taille raisonnable
-    if (ss.length() < 1.2 && sc.y > 0.4 && sc.y < height && Math.abs(sc.z) < L * 0.4) {
-      const pv = new THREE.Group(); pv.position.copy(sc); root.add(pv); pv.updateMatrixWorld(true); pv.attach(steer);
+    const sb = new THREE.Box3().setFromObject(steer), sc = sb.getCenter(new THREE.Vector3());
+    const pv = new THREE.Group(); pv.position.copy(sc); root.add(pv); pv.updateMatrixWorld(true);
+    // pièces du même volant découpé en plusieurs objets (même famille de nom, à moins de 25 cm du centre)
+    const isAnc = (a, b) => { for (let q = b; q; q = q.parent) if (q === a) return true; return false; };
+    const parts = [steer, ...cands.filter(o => o !== steer && !isAnc(o, steer) && !isAnc(steer, o) && new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).distanceTo(sc) < 0.25)];
+    for (const o of parts) if (!parts.some(q => q !== o && isAnc(q, o))) pv.attach(o);
       pv.userData.axis = new THREE.Vector3(0, 0.42, -1).normalize(); // colonne : du volant vers le conducteur
-      steer = pv; seat = new THREE.Vector3(sc.x, sc.y + (spec.headUp ?? 0.27), sc.z - (spec.headBack ?? 0.5));
-    } else steer = null;
+    steer = pv; seat = new THREE.Vector3(sc.x, sc.y + (spec.headUp ?? 0.27), sc.z - (spec.headBack ?? 0.5));
   }
   if (!seat) seat = spec.seat ? new THREE.Vector3(...spec.seat) : new THREE.Vector3(0.36, height * 0.8, -L * 0.05);
 

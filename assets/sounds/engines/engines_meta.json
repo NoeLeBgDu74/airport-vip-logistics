@@ -1,0 +1,107 @@
+{
+ "ferrari_f8": {
+  "title": "Ferrari F8 Tributo - engine and exhaust sound (YouTube c-4R7yiua98).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:Ferrari_F8_Tributo_-_engine_and_exhaust_sound_(YouTube_c-4R7yiua98).opus",
+  "license": "CC BY 3.0",
+  "artist": "FiExhaust (YouTube)",
+  "cyl": 8,
+  "low": {
+   "centroid": 345,
+   "t": 0.2
+  },
+  "high": {
+   "centroid": 1723,
+   "t": 23.8
+  }
+ },
+ "ferrari_roma": {
+  "title": "Ferrari Roma - engine and exhaust sound (YouTube Rs9bRm4e3YE).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:Ferrari_Roma_-_engine_and_exhaust_sound_(YouTube_Rs9bRm4e3YE).opus",
+  "license": "CC BY 3.0",
+  "artist": "Hungarian Supercar Spotters (YouTube)",
+  "cyl": 8,
+  "low": {
+   "centroid": 430,
+   "t": 43.2
+  },
+  "high": {
+   "centroid": 816,
+   "t": 70.5
+  }
+ },
+ "lambo_svj": {
+  "title": "Lamborghini Aventador SVJ - engine and exhaust sound (YouTube zqv9zLtHsUM).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:Lamborghini_Aventador_SVJ_-_engine_and_exhaust_sound_(YouTube_zqv9zLtHsUM).opus",
+  "license": "CC BY 3.0",
+  "artist": "ePic eXhaust (YouTube)",
+  "cyl": 12,
+  "low": {
+   "centroid": 785,
+   "t": 213.5
+  },
+  "high": {
+   "centroid": 2460,
+   "t": 164.5
+  }
+ },
+ "lambo_revuelto": {
+  "title": "Lamborghini Aventador SV - engine and exhaust sound (YouTube qll6WBfaXvM).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:Lamborghini_Aventador_SV_-_engine_and_exhaust_sound_(YouTube_qll6WBfaXvM).opus",
+  "license": "CC BY 3.0",
+  "artist": "Erwin Lindsen (YouTube)",
+  "cyl": 12,
+  "low": {
+   "centroid": 553,
+   "t": 44.5
+  },
+  "high": {
+   "centroid": 1406,
+   "t": 8.0
+  }
+ },
+ "lambo_urus": {
+  "title": "Lamborghini Urus - engine and exhaust sound (YouTube VohRqzrnZ2U).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:Lamborghini_Urus_-_engine_and_exhaust_sound_(YouTube_VohRqzrnZ2U).opus",
+  "license": "CC BY 3.0",
+  "artist": "Hungarian Supercar Spotters (YouTube)",
+  "cyl": 8,
+  "low": {
+   "centroid": 546,
+   "t": 61.8
+  },
+  "high": {
+   "centroid": 1102,
+   "t": 4.2
+  }
+ },
+ "rolls_phantom": {
+  "title": "Bentley Flying Spur - engine and exhaust sound (YouTube v13IJJNpR4g).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:Bentley_Flying_Spur_-_engine_and_exhaust_sound_(YouTube_v13IJJNpR4g).opus",
+  "license": "CC BY 3.0",
+  "artist": "AfricaAuddyTech (YouTube)",
+  "cyl": 12,
+  "low": {
+   "centroid": 404,
+   "t": 20.2
+  },
+  "high": {
+   "centroid": 1446,
+   "t": 58.2
+  }
+ },
+ "bmw_m4csl": {
+  "title": "BMW M4 Competition - engine and exhaust sound (YouTube cURoZmhp53c).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:BMW_M4_Competition_-_engine_and_exhaust_sound_(YouTube_cURoZmhp53c).opus",
+  "license": "CC BY 3.0",
+  "artist": "LA VLOGS (YouTube)",
+  "cyl": 6,
+  "low": {
+   "centroid": 398,
+   "t": 21.8
+  },
+  "high": {
+   "centroid": 485,
+   "t": 39.2
+  }
+ }
+}

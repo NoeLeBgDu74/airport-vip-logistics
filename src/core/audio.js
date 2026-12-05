@@ -150,6 +150,46 @@ export class Audio {
       stop: () => { out.gain.setTargetAtTime(0, C.currentTime, 0.1); setTimeout(() => { try { src.stop(); src2.stop(); } catch { } }, 600); },
     };
   }
+  // Vrais enregistrements par modèle (Wikimedia Commons, CC BY 3.0 — voir ASSETS_CREDITS.md) :
+  // deux boucles découpées dans l'enregistrement (bas régime / haut régime), mélangées selon le régime
+  async loadEngineSet(id) {
+    if (!this.ctx || !id) return null;
+    this.engineSets ??= {};
+    if (!(id in this.engineSets)) this.engineSets[id] = (async () => {
+      try {
+        const get = async n => { const r = await fetch(`assets/sounds/engines/${id}_${n}.ogg`); if (!r.ok) throw 0; return this.ctx.decodeAudioData(await r.arrayBuffer()); };
+        const [low, high] = await Promise.all([get('low'), get('high')]); return { low, high };
+      } catch { return null; }
+    })();
+    return this.engineSets[id];
+  }
+  createDualEngine(p, set) {
+    const C = this.ctx, out = C.createGain(); out.gain.value = 0; out.connect(this.sfxBus);
+    const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5; lp.connect(out);
+    const mk = buf => { const s = C.createBufferSource(); s.buffer = buf; s.loop = true; const g = C.createGain(); g.gain.value = 0; s.connect(g); g.connect(lp); s.start(0, Math.random() * buf.duration); return [s, g]; };
+    const [sL, gL] = mk(set.low), [sH, gH] = mk(set.high);
+    return {
+      update: (rpm, thr, active, idle = 900, red = 8000) => {
+        const t = C.currentTime, k = clamp((rpm - idle) / (red - idle));
+        const x = clamp((k - 0.3) / 0.35);                       // fondu bas → haut régime
+        sL.playbackRate.setTargetAtTime(0.8 + k * 1.1, t, 0.05);
+        sH.playbackRate.setTargetAtTime(0.72 + k * 0.5, t, 0.05);
+        gL.gain.setTargetAtTime(Math.cos(x * Math.PI / 2), t, 0.08);
+        gH.gain.setTargetAtTime(Math.sin(x * Math.PI / 2), t, 0.08);
+        lp.frequency.setTargetAtTime(2200 + thr * 6000 + k * 3000, t, 0.06);  // pied levé = son étouffé
+        out.gain.setTargetAtTime(active ? 0.42 * (0.45 + thr * 0.4 + k * 0.25) : 0, t, 0.12);
+      },
+      stop: () => { out.gain.setTargetAtTime(0, C.currentTime, 0.1); setTimeout(() => { try { sL.stop(); sH.stop(); } catch { } }, 600); },
+    };
+  }
+  // Démarre avec le son générique puis passe au vrai enregistrement du modèle dès qu'il est chargé
+  createCarEngine(p, id) {
+    const base = this.createEngine(p); if (!base) return null;
+    let cur = base;
+    const wrap = { update: (...a) => cur.update(...a), stop: () => { wrap.dead = true; cur.stop(); } };
+    this.loadEngineSet(id).then(set => { if (!set || wrap.dead) return; const d = this.createDualEngine(p, set); base.stop(); cur = d; });
+    return wrap;
+  }
   // --------- Moteur de véhicule (profil par véhicule) ---------
   createEngine(p) {
     if (!this.ctx) return null;
