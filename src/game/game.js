@@ -74,7 +74,8 @@ export class Game {
     this.plane2 = new CargoPlane(ctx, { x: L.stand2.x, z: L.stand2.z, yaw: 0, livery: 'other', lite: true, name: 'Aérofret 777F' });
     { const s = L.stand2, P = this.phys; P.box(s.x, 4.2, s.z - 32, 3.3, 1.9, 24); for (const sx of [-1, 1]) for (const sp of [10.5, 19.5]) P.box(s.x + sx * (2.4 + sp), 2.15, s.z - 20 - sp * 0.71 + 2.6, 1.45, 1.45, 3.6); for (const gx of [-4.8, -1.7, 1.7, 4.8]) P.box(s.x + gx, 1.3, s.z - 28.4, 0.75, 1.3, 1.6); P.box(s.x, 4, s.z - 5, 3, 3, 5); }
     step(0.6, 'Véhicules');
-    this.van = await Vehicle.create(this, 'van_newgen', { x: L.van.x, z: L.van.z, yaw: L.van.yaw });
+    // fourgon de service : vrai modèle (Mercedes Sprinter) ; repli sur le modèle procédural si le fichier manque
+    this.van = await Vehicle.create(this, 'van_sprinter', { x: L.van.x, z: L.van.z, yaw: L.van.yaw }).catch(e => { console.warn('[AVL] Sprinter indisponible', e); return Vehicle.create(this, 'van_newgen', { x: L.van.x, z: L.van.z, yaw: L.van.yaw }); });
     this.displayCars = [];
     for (const [i, [x, z]] of ctx.storageSlots.entries()) this.displayCars.push(await Vehicle.create(this, 'ferrari_458', { static: true, x, z, yaw: Math.PI, paint: PAINTS[(i + 1) % PAINTS.length].color }));
     for (const [i, [x, z, yaw]] of ctx.showroomSlots.entries()) this.displayCars.push(await Vehicle.create(this, 'ferrari_458', { static: true, x, z, yaw, paint: [0xc8102e, 0xf0f0f0, 0x101215, 0x1f4fb8][i] }));

@@ -49,7 +49,7 @@ export function buildVan(def) {
 
 // Habitacle (visible en vue intérieure) : la coque extérieure n'a qu'une face, on voit donc à travers depuis
 // l'intérieur ; on referme la cabine sans boucher les vitres (pare-brise z 1.45→2.2, vitres latérales z 0.28→1.43, y 1.62→2.34)
-function buildCab(def, half, trim) {
+export function buildCab(def, half, trim) {
   const c = new THREE.Group(); c.name = 'cab';
   const dark = new THREE.MeshStandardMaterial({ color: 0x1b1e22, roughness: 0.85 });
   const liner = new THREE.MeshStandardMaterial({ color: 0x5b5f66, roughness: 0.95 });

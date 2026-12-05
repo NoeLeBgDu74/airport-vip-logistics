@@ -17,8 +17,8 @@ export const CATALOG = {
     sound: { base: 50, ratio2: 0.5, mix2: 0.24, cut: 1000, cutThr: 2800, rumble: 0.15, gain: 0.26, type2: 'square', rate: [0.66, 2.4], body: 0.45, cutS: 2400, gainS: 0.6 }, fuel: 86, consumption: 15,
   },
   van_newgen: {
-    name: 'Fourgon de service NewGen', brand: 'NewGen', category: 'service', value: 52000, procedural: 'van',
-    placeholderNote: 'Modèle procédural provisoire (aucun GLB de fourgon fourni).',
+    name: 'Mercedes-Benz Sprinter NewGen', brand: 'NewGen', category: 'service', value: 52000, procedural: 'van',
+    placeholderNote: '',
     paint: 0x15191f, length: 5.9, width: 2.02, mass: 2500, power: 140000, fmax: 0.8, vmax: 165, gears: 6, idle: 800, redline: 4600,
     grip: 1.9, steer: 0.6, awd: false, driveRear: true, wheelR: 0.37, wheels: [[0.88, 1.85], [-0.88, 1.85], [0.88, -1.75], [-0.88, -1.75]],
     susp: { rest: 0.3, k: 38, travel: 0.22 }, seat: [0.45, 1.82, 0.9],
@@ -78,3 +78,12 @@ Object.assign(CATALOG, {
 });
 // voitures confiées par les clients (tirées au sort selon le contrat)
 export const CLIENT_CARS = ['ferrari_f8', 'ferrari_roma', 'lambo_svj', 'lambo_revuelto', 'lambo_urus', 'rolls_phantom', 'rolls_cullinan', 'bmw_m4csl', 'bmw_i8', 'bmw_x5m', 'amg_gt', 'g63', 'porsche_gt3', 'mclaren_720s', 'bugatti_chiron', 'aston_db11'];
+// Fourgons (modèles réels, CC-BY 4.0)
+Object.assign(CATALOG, {
+  van_sprinter: car('mercedes-benz-sprinter', { name: 'Mercedes-Benz Sprinter NewGen', brand: 'Mercedes-Benz', category: 'service', value: 52000, paint: 0x15191f, length: 5.93, wheelR: 0.37,
+    mass: 2500, power: 140000, fmax: 0.8, vmax: 165, gears: 6, idle: 800, redline: 4600, grip: 1.9, steer: 0.6, susp: { rest: 0.3, k: 38, travel: 0.22 },
+    sound: { base: 26, ratio2: 0.5, mix2: 0.12, cut: 380, cutThr: 900, rumble: 0.45, gain: 0.24, type2: 'triangle', rate: [0.42, 1.15], body: 0.9, cutS: 700, cutThrS: 1600, gainS: 0.55 },
+    fuel: 75, consumption: 11, paintMats: ['Color_A10'], seat: [0.45, 1.82, 0.9], hide: /Color_A13/, cab: 'van', cabHalf: 1.0,
+    matColors: { '^Color_B02$': { c: 0x151515, r: 0.92 }, '^Color_A25$': { c: 0x8d939a, m: 0.9, r: 0.3 }, 'Glass': { c: 0x10161c, m: 0.3, r: 0.05, o: 0.55 },
+      '^Color_A11$': { c: 0x1c1e21, r: 0.7 }, '^Color_A01_1$': { c: 0x24272b, r: 0.75 }, '^Material': { c: 0x10161c, m: 0.3, r: 0.05, o: 0.6 }, '^Color_A13$': { c: 0x2a2d31, r: 0.8 } }, credit: ['Mercedes-Benz Sprinter', 'Savelliy 07', 'https://sketchfab.com/3d-models/152f62800be34652af0545487129ca2e'] }),
+});

@@ -134,6 +134,10 @@ export function prepareModel(scene, spec) {
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     mats.forEach((mt, k) => {
       const n = (mt.name || '') + ' ' + o.name;
+      // couleurs imposées par matériau (modèles dont les couleurs d'origine sont perdues)
+      const mc = spec.matColors && Object.entries(spec.matColors).find(([re]) => new RegExp(re).test(mt.name || ''));
+      if (mc && !repl.has(mt)) { const o2 = mc[1], nm = new THREE.MeshPhysicalMaterial({ color: o2.c, metalness: o2.m ?? 0, roughness: o2.r ?? 0.6, transparent: (o2.o ?? 1) < 1, opacity: o2.o ?? 1, clearcoat: o2.cc ?? 0 }); repl.set(mt, nm); }
+      if (mc) { const nm = repl.get(mt); if (Array.isArray(o.material)) o.material[k] = nm; else o.material = nm; return; }
       if ((spec.paintMats && spec.paintMats.includes(mt.name)) || (!spec.paintMats && paintRe.test(mt.name || ''))) {
         if (!mt.userData.isPaint && !repl.has(mt)) { const nm = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: mt.map || null, metalness: 0.7, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04, normalMap: mt.normalMap || null }); nm.userData.isPaint = true; nm.name = mt.name; repl.set(mt, nm); }
         const nm = repl.get(mt) || mt; if (Array.isArray(o.material)) o.material[k] = nm; else o.material = nm;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { R } from '../core/physics.js';
 import { loadFirst } from '../core/assets.js';
 import { CATALOG } from './catalog.js';
-import { buildVan, buildWheel } from './vanModel.js';
+import { buildVan, buildWheel, buildCab } from './vanModel.js';
 import { prepareModel } from './modelPrep.js';
 import { loadGLB } from '../core/assets.js';
 
@@ -49,6 +49,10 @@ export class Vehicle {
       const g = await loadGLB(def.file);
       const p = prepareModel(g.scene.clone(true), def);
       visual.add(p.root);
+      if (def.cab === 'van') { // modèle sans habitacle : poste de conduite détaillé (volant animé)
+        const cab = buildCab(def, def.cabHalf || 1.0, new THREE.MeshStandardMaterial({ color: 0x0a0b0d, roughness: 0.6 })); p.root.add(cab);
+        const sw = cab.getObjectByName('steering'); if (sw) this.steerWheel = sw;
+      }
       this.modelUrl = def.file; this.placeholder = false;
       this.paintMeshes = p.paintMeshes; this.headMat = p.headMat; this.tailMat = p.tailMat;
       this.width = p.width; this.height = p.height; this.seat = p.seat; this.steerPivot = p.steer;

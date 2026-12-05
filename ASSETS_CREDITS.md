@@ -46,3 +46,4 @@ Source : Sketchfab, licence **CC-BY 4.0** (attribution obligatoire), récupéré
 | mclaren-720s.glb | 2017 Mclaren 720s | _shobh19 | https://sketchfab.com/3d-models/f7bece69400f4640a4a3be746b44998b | CC-BY 4.0 |
 | bugatti-chiron.glb | 2023 Bugatti Chiron Profilee | DisneyCars | https://sketchfab.com/3d-models/6da5092ee455446cb050e4c6b4a3ac05 | CC-BY 4.0 |
 | aston-martin-db11.glb | Aston Martin db11 | Black Snow | https://sketchfab.com/3d-models/0ce56f01b1ff40b3a4e36bc56873dbc7 | CC-BY 4.0 |
+| mercedes-benz-sprinter.glb | Mercedes-Benz Sprinter (fourgon de service, cabine intérieure procédurale ajoutée) | Savelliy 07 | https://sketchfab.com/3d-models/152f62800be34652af0545487129ca2e | CC-BY 4.0 |
