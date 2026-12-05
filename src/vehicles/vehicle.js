@@ -5,6 +5,8 @@ import { R } from '../core/physics.js';
 import { loadFirst } from '../core/assets.js';
 import { CATALOG } from './catalog.js';
 import { buildVan, buildWheel } from './vanModel.js';
+import { prepareModel } from './modelPrep.js';
+import { loadGLB } from '../core/assets.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const _q = new THREE.Quaternion(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3(), _r = new THREE.Vector3();
@@ -42,6 +44,20 @@ export class Vehicle {
       this.paintMeshes = [m.getObjectByName('paint')];
       wheels = def.wheels.map(([x, z]) => { const p = new THREE.Group(); p.add(buildWheel(def.wheelR, 0.26)); p.position.set(x, def.wheelR, z); visual.add(p); return { x, z, r: def.wheelR, pivot: p }; });
       this.width = def.width; this.seat = new THREE.Vector3(...def.seat);
+    } else if (def.file) {
+      // modèle réel préparé automatiquement (échelle, orientation, roues découpées, volant)
+      const g = await loadGLB(def.file);
+      const p = prepareModel(g.scene.clone(true), def);
+      visual.add(p.root);
+      this.modelUrl = def.file; this.placeholder = false;
+      this.paintMeshes = p.paintMeshes; this.headMat = p.headMat; this.tailMat = p.tailMat;
+      this.width = p.width; this.height = p.height; this.seat = p.seat; this.steerPivot = p.steer;
+      for (const m of p.paintMeshes) { const mats = Array.isArray(m.material) ? m.material : [m.material]; mats.forEach(mt => mt.userData.isPaint && mt.color.set(this.paint)); }
+      wheels = p.wheels.length === 4 ? p.wheels : (() => {
+        const wr = def.wheelR || 0.34, hx = this.width / 2 - 0.2, hz = def.length * 0.31, out = [];
+        for (const [x, z] of [[hx, hz], [-hx, hz], [hx, -hz], [-hx, -hz]]) { const pv = new THREE.Group(); pv.add(buildWheel(wr, 0.26)); pv.position.set(x, wr, z); visual.add(pv); out.push({ x, z, r: wr, pivot: pv }); }
+        return out;
+      })();
     } else {
       const res = await loadFirst(def.models);
       if (!res) throw new Error('Modèle introuvable pour ' + def.name);
@@ -312,8 +328,11 @@ export class Vehicle {
       w.rot += (this.speed / w.r) * dt * (this.handbrake && !w.front && Math.abs(this.speed) > 1 ? 0 : 1);
       w.pivot.rotation.set(w.rot, w.front ? this.steer : 0, 0, 'YXZ');
     });
-    if (this.steerWheel === undefined) this.steerWheel = this.visual.getObjectByName('steering') || null;
-    if (this.steerWheel) this.steerWheel.rotation.z = -this.steer * 7; // le volant tourne avec les roues
+    if (this.steerPivot) this.steerPivot.quaternion.setFromAxisAngle(this.steerPivot.userData.axis, this.steer * 7); // volant du modèle
+    else {
+      if (this.steerWheel === undefined) this.steerWheel = this.visual.getObjectByName('steering') || null;
+      if (this.steerWheel) this.steerWheel.rotation.z = -this.steer * 7; // le volant tourne avec les roues
+    }
     const night = this.game.env?.night || 0;
     if (this.tailMat) this.tailMat.emissiveIntensity = this.brakeLamp ? 4 : (this.lights ? 1.2 : 0.25);
     if (this.headMat) this.headMat.emissiveIntensity = this.lights ? 6 : 0.15;

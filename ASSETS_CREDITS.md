@@ -23,3 +23,26 @@ Créés en code faute de modèle libre de qualité ; à remplacer par des GLB d�
 
 ## Sons synthétisés
 Ambiance aéroport, musique du menu et du jeu, jingle du logo, crissements, chocs, vérins hydrauliques, sangles : générés en temps réel (Web Audio). Annonces aéroportuaires : synthèse vocale du système (textes fictifs).
+
+## Voitures clients (modèles réels)
+
+Source : Sketchfab, licence **CC-BY 4.0** (attribution obligatoire), récupérés via la bibliothèque ouverte [pedrosoandre/carros](https://github.com/pedrosoandre/carros) (voir son LICENSE-3D-MODELS.md). Modifications apportées par le jeu au chargement : mise à l'échelle, orientation, découpe des roues, repeinte de la carrosserie.
+
+| Fichier | Modèle original | Auteur | Lien | Licence |
+|---|---|---|---|---|
+| ferrari-f8.glb | 2020 Ferrari F8 Tributo | Ddiaz Design | https://sketchfab.com/3d-models/8a86c4d634f64f8b8ee836bc93fa6ac8 | CC-BY 4.0 |
+| ferrari-roma.glb | 2020 Ferrari Roma | Ddiaz Design | https://sketchfab.com/3d-models/cbc0c13c0fb54fc8bbfa79a9ff99e3aa | CC-BY 4.0 |
+| lamborghini-aventador-svj.glb | Lamborghini Aventador SVJ SDC (FREE) | SDC PERFORMANCE | https://sketchfab.com/3d-models/none-784e4656aca649cca55d6b18740a19b2 | CC-BY 4.0 |
+| lamborghini-revuelto.glb | Free Lamborghini Revuelto | ALIEEEN | https://sketchfab.com/3d-models/none-cf52245eb68f48daa909c7ad2a8deaa3 | CC-BY 4.0 |
+| lamborghini-urus.glb | Lamborghini Urus 2018 | Kai Xiang | https://sketchfab.com/3d-models/none-32964087f5d24c3e90482724ddfc2fef | CC-BY 4.0 |
+| rolls-royce-phantom.glb | rollsroyce phantom | Jaggu_wrld | https://sketchfab.com/3d-models/1a2f117c8f1b4324b5a5dd70d38d396b | CC-BY 4.0 |
+| rolls-royce-cullinan.glb | Rolls Royce Cullinan | NewViStudios | https://sketchfab.com/3d-models/61f16a1d5be2403abcdd8fa552f730f7 | CC-BY 4.0 |
+| bmw-m4-csl.glb | BMW m4 CSL 2023 | Black Snow | https://sketchfab.com/3d-models/none-26d05968e63b4fc28205cbb9abb0ea41 | CC-BY 4.0 |
+| bmw-i8.glb | BMW i8 XS 2015 | www.vecarz.com | vecarz | https://sketchfab.com/3d-models/b7108d20560c43e2b0a2d1473b311cfb | CC-BY 4.0 |
+| bmw-x5.glb | 2020 BMW X5 M Competition | David_Holiday | https://sketchfab.com/3d-models/9b211d525797457e988c903f67d0b753 | CC-BY 4.0 |
+| mercedes-benz-amg-gt.glb | Mercedes Benz AMG GT | Yan Carvalho | https://sketchfab.com/3d-models/661dcab94455463784651a3ebc63cfb9 | CC-BY 4.0 |
+| mercedes-benz-mersedes-g63.glb | Mersedes-Benz G63 AMG | Black Snow | https://sketchfab.com/3d-models/none-e5e2a1d2238048a1a494b3df983c16bb | CC-BY 4.0 |
+| porsche-911-gt3.glb | Porsche 911 GT3 | ChevroletSS | https://sketchfab.com/3d-models/none-78d5c47ab2554c2592b7e499179a0792 | CC-BY 4.0 |
+| mclaren-720s.glb | 2017 Mclaren 720s | _shobh19 | https://sketchfab.com/3d-models/f7bece69400f4640a4a3be746b44998b | CC-BY 4.0 |
+| bugatti-chiron.glb | 2023 Bugatti Chiron Profilee | DisneyCars | https://sketchfab.com/3d-models/6da5092ee455446cb050e4c6b4a3ac05 | CC-BY 4.0 |
+| aston-martin-db11.glb | Aston Martin db11 | Black Snow | https://sketchfab.com/3d-models/0ce56f01b1ff40b3a4e36bc56873dbc7 | CC-BY 4.0 |

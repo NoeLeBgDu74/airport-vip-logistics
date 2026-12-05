@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 export const manager = new THREE.LoadingManager();
 const gltf = new GLTFLoader(manager);
 const draco = new DRACOLoader(manager); draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
-gltf.setDRACOLoader(draco);
+gltf.setDRACOLoader(draco); gltf.setMeshoptDecoder(MeshoptDecoder); // modèles compressés (Meshopt)
 const cache = new Map();
 
 export async function exists(url) {

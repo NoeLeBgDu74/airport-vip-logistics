@@ -40,7 +40,7 @@ export class MissionManager {
 class Mission001 {
   constructor(game, data, mgr) {
     this.game = game; this.data = data; this.mgr = mgr; this.id = data.id; this.aborted = false;
-    this.client = pick(CLIENTS); this.paint = pick(PAINTS); this.site = SITES[data.site] || SITES.villa;
+    this.client = pick(CLIENTS); this.paint = pick(PAINTS); this.carId = pick(data.cars || ['ferrari_458']); this.site = SITES[data.site] || SITES.villa;
     this.dest = pick(['Dubaï (DXB)', 'Genève (GVA)', 'Tokyo (HND)', 'New York (JFK)', 'Monaco via Nice (NCE)']);
     this.timeT = null; this.apronSpeeding = 0; this.speedCool = 0; this.noLights = 0; this.rampImpact = 0;
   }
@@ -73,7 +73,7 @@ class Mission001 {
     try {
       const site = this.site;
       if (ms.night && g.env.night < 0.6) { g.env.time = 22.5; g.hud.notify('Convoi de nuit', 'Il fait nuit : allumez vos phares (L).'); }
-      const car = this.car = await g.spawnMissionCar(this.paint.color, site.car);
+      const car = this.car = await g.spawnMissionCar(this.paint.color, site.car, this.carId);
       car.keysGiven = false;
       g.client.show(this.client, site.client);
       const clientPos = V(site.client.x, 0, site.client.z);

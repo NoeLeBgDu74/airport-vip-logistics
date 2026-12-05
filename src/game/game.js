@@ -2,6 +2,7 @@
 // interactions, sauvegarde, cinématiques globales (arrivée, départ de l'avion).
 import * as THREE from 'three';
 import { Physics, R as _R } from '../core/physics.js';
+import { CATALOG } from '../vehicles/catalog.js';
 import { loadHDR, exists } from '../core/assets.js';
 import { setAniso } from '../core/textures.js';
 import { writeSlot, writeSettings } from '../core/save.js';
@@ -182,10 +183,9 @@ export class Game {
 
   // ---------- Véhicules ----------
   drivables() { return [this.van, this.missionCar].filter(Boolean); }
-  async spawnMissionCar(paint, at = L.villaCar) {
+  async spawnMissionCar(paint, at = L.villaCar, id = 'ferrari_458') {
     if (this.missionCar) { this.missionCar.dispose(); this.missionCar = null; }
-    // Lamborghini si son modèle GLB a été fourni, sinon la Ferrari 458 Spider (modèle réel disponible)
-    const id = (await exists('assets/models/cars/lamborghini_huracan.glb')) ? 'lamborghini_huracan' : 'ferrari_458';
+    if (!CATALOG[id]) id = 'ferrari_458';
     const car = await Vehicle.create(this, id, { x: at.x, z: at.z, yaw: at.yaw, paint });
     car.sound = this.audio.createEngine(car.def.sound);
     car.onImpact = (v, mag, dmg) => { this.audio.impact(mag / 3.6); if (this.current === v && dmg > 1) this.hud.notify('Choc', `${v.name} endommagée (−${dmg.toFixed(1)} %)`, 'bad'); };
