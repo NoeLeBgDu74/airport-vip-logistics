@@ -3,6 +3,7 @@
 // emplacement marqué, sangles d'arrimage. Corps cinématique Rapier : l'avion peut rouler et décoller.
 import * as THREE from 'three';
 import { R } from '../core/physics.js';
+import { loadGLB } from '../core/assets.js';
 import { boxGeo, place } from './builder.js';
 import * as T from '../core/textures.js';
 
@@ -46,7 +47,7 @@ export class CargoPlane {
       add(place(boxGeo(0.06, 0.1, HOLD0 - HOLD1 + 8), s * (RAD - 0.2), CY + 0.62, (HOLD0 + HOLD1) / 2 - 4, 0, 0, s * 0.2), orange, false);
       // titre
       const tm = new THREE.MeshStandardMaterial({ map: T.textTexture(livery === 'newgen' ? 'NEWGEN CARGO' : 'AEROFRET', { w: 1024, h: 160, color: livery === 'newgen' ? '#1b2533' : '#b01a22', font: '700 120px Bahnschrift, sans-serif' }), transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
-      const t = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.2), tm); t.position.set(s * (RAD + 0.01), CY + 1.9, -24); t.rotation.y = s * Math.PI / 2; t.rotation.z = 0; g.add(t);
+      const t = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.2), tm); t.name = 'title'; t.userData.side = s; t.position.set(s * (RAD + 0.01), CY + 1.9, -24); t.rotation.y = s * Math.PI / 2; t.rotation.z = 0; g.add(t);
       t.rotation.set(0, s * Math.PI / 2, 0); t.scale.x = 1; t.lookAt(t.position.x + s, t.position.y, t.position.z); t.rotateZ(0);
     }
     // Pont supérieur (bosse caractéristique) + cockpit
@@ -66,7 +67,7 @@ export class CargoPlane {
     nose.position.set(0, -(CY + RAD - 0.5), -(HOLD0 + 0.3)); this.noseHinge.add(nose);
     const noseBelly = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), belly); noseBelly.position.set(0, CY - 0.55 - (CY + RAD - 0.5), 0.1 - (HOLD0 + 0.3)); this.noseHinge.add(noseBelly);
     // cadre de porte (anneau sombre)
-    const frame = new THREE.Mesh(new THREE.TorusGeometry(RAD - 0.05, 0.12, 8, 40), dark); frame.position.set(0, CY, HOLD0); g.add(frame);
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(RAD - 0.05, 0.12, 8, 40), dark); frame.position.set(0, CY, HOLD0); frame.name = 'frame'; g.add(frame);
 
     // Ailes basses en flèche
     const wingShape = new THREE.Shape(); wingShape.moveTo(0, 0); wingShape.lineTo(31, -22); wingShape.lineTo(31, -26.5); wingShape.lineTo(0, -15); wingShape.closePath();
@@ -120,6 +121,10 @@ export class CargoPlane {
     this.beacon = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff1010, emissiveIntensity: 0 }));
     this.beacon.position.set(0, CY + RAD + 0.15, -30); g.add(this.beacon);
 
+    this.navs = [navL, navR];
+    // pièces extérieures procédurales (remplacées par le vrai modèle 3D dès qu'il est chargé)
+    this.exterior = g.children.filter(c => c !== this.noseHinge && c !== this.gear && c !== this.beacon && c !== navL && c !== navR && c.name !== 'frame' && c.name !== 'title');
+    CargoPlane.loadModel().then(m => { if (m) this.useModel(m); });
     if (this.lite) return;
     // ---------- Intérieur de la soute ----------
     const innerM = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.75, metalness: 0.2, side: THREE.BackSide });
@@ -182,6 +187,48 @@ export class CargoPlane {
       if (livery === 'newgen') { c.save(); c.translate(w, 0); c.scale(-1, 1); T.drawLogo(c, w * 0.25, h * 0.32, 240); c.restore(); }
       else { c.fillStyle = '#b01a22'; c.font = '700 120px Bahnschrift'; c.textAlign = 'center'; c.fillText('AF', w * 0.6, h * 0.62); }
     }), 1, 1);
+  }
+
+  // ---------- Vrai modèle 3D (CC0, mint.gg) : extérieur, nez qui s'ouvre, train qui se rentre ----------
+  static loadModel() { return CargoPlane._m || (CargoPlane._m = loadGLB('assets/models/jumbo_airliner.glb').catch(e => { console.warn('[AVL] modèle avion indisponible', e); return null; })); }
+  useModel(gltf) {
+    const g = this.group, src = gltf.scene.clone(true);
+    // échelle : longueur 72 m (nez en z = +0,3), fuselage de rayon 3,5 m centré au-dessus de la soute
+    const SX = 30, SZ = 37.8;
+    src.scale.set(SX, SX, SZ); src.position.set(0, 0.334 * SX, 0.3 - 0.948 * SZ);
+    const holder = new THREE.Group(); holder.add(src); holder.updateMatrixWorld(true);
+    const hingeY = CY + RAD - 0.5, cutZ = HOLD0 + 0.3;
+    const noseParts = [], gearParts = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    const meshes = []; src.traverse(o => { if (o.isMesh) meshes.push(o); });
+    const out = new THREE.Group();
+    for (const m of meshes) {
+      const geo = m.geometry, pos = geo.attributes.position, idx = geo.index ? geo.index.array : null, n = idx ? idx.length : pos.count;
+      const nose = [], gear = [], keep = [];
+      for (let t = 0; t < n; t += 3) {
+        const i0 = idx ? idx[t] : t, i1 = idx ? idx[t + 1] : t + 1, i2 = idx ? idx[t + 2] : t + 2;
+        a.fromBufferAttribute(pos, i0).applyMatrix4(m.matrixWorld); b.fromBufferAttribute(pos, i1).applyMatrix4(m.matrixWorld); c.fromBufferAttribute(pos, i2).applyMatrix4(m.matrixWorld);
+        const zmin = Math.min(a.z, b.z, c.z), ymax = Math.max(a.y, b.y, c.y), ymin = Math.min(a.y, b.y, c.y), xmax = Math.max(Math.abs(a.x), Math.abs(b.x), Math.abs(c.x));
+        if (ymax < 2.6 && xmax < 7) gear.push(i0, i1, i2);                       // train d'atterrissage
+        else if (zmin > cutZ && ymax < hingeY + 0.05 && ymin > 2.0) nose.push(i0, i1, i2); // porte de nez (sous la charnière)
+        else keep.push(i0, i1, i2);
+      }
+      const mk = list => { const ng = new THREE.BufferGeometry(); for (const k in geo.attributes) ng.setAttribute(k, geo.attributes[k]); ng.setIndex(list); ng.computeBoundingSphere(); return ng; };
+      const mat = m.material.clone(); mat.side = THREE.DoubleSide;
+      const put = (list, parent) => { if (!list.length) return; const mm = new THREE.Mesh(mk(list), mat); mm.castShadow = true; mm.receiveShadow = true; mm.matrixAutoUpdate = true; m.matrixWorld.decompose(mm.position, mm.quaternion, mm.scale); parent.add(mm); return mm; };
+      put(keep, out); const nm = put(nose, out); const gm = put(gear, out);
+      if (nm) noseParts.push(nm); if (gm) gearParts.push(gm);
+    }
+    // remplace l'extérieur procédural
+    for (const o of this.exterior) o.visible = false;
+    for (const o of [...this.noseHinge.children]) o.visible = false;
+    for (const o of [...this.gear.children]) o.visible = false;
+    g.add(out); out.updateMatrixWorld(true);
+    for (const nm of noseParts) this.noseHinge.attach(nm);
+    for (const gm of gearParts) this.gear.attach(gm);
+    // titres « NEWGEN CARGO » plaqués sur le nouveau fuselage
+    g.children.filter(o => o.name === 'title').forEach(t => { t.position.x = t.userData.side * 3.46; t.position.y = CY + 1.6; });
+    this.navs.forEach(nv => { nv.position.x = Math.sign(nv.position.x) * 28.3; nv.position.y = 4.6; nv.position.z = -44; });
+    this.realModel = out; this.name = this.name.replace(' (modèle provisoire)', '');
   }
 
   // ---------- Physique (corps cinématique : l'avion peut bouger) ----------
