@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { R } from '../core/physics.js';
 import { buildWheel } from './vanModel.js';
+import { Carrier } from './carrier.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 export const TR = {
@@ -13,15 +14,19 @@ export const TR = {
   hitchY: 0.5,                         // hauteur de la boule d'attelage
   wr: 0.3, axles: [-0.25, 0.55],       // rayon de roue, position des essieux (z local)
   mass: 780,
+  rampL: 2.6, rampW: 0.55, rampX: 0.78, // rampes : longueur (pente ~14°), largeur, écartement
 };
+const RAMP_DOWN = -Math.asin(Math.min(0.95, TR.deck / TR.rampL));
 const BODY_Y = 0.55;                   // hauteur de l'origine du corps au-dessus du sol (sur ses roues)
 
 export class Trailer {
   constructor(game, van) {
-    this.game = game; this.van = van; this.cargo = null; this.anim = null; this.rampT = 0;
+    this.game = game; this.van = van; this.rampT = 0; this.bodyY = BODY_Y;
     this.prevPos = new THREE.Vector3(); this.curPos = new THREE.Vector3(); this.prevQuat = new THREE.Quaternion(); this.curQuat = new THREE.Quaternion();
-    this.pose = new THREE.Object3D(); // pose physique (prédite d'un pas) : support de la voiture chargée
-    this.buildMesh(); this.buildPhysics(); this.placeBehind();
+    this.buildMesh(); this.buildPhysics();
+    this.carrier = new Carrier(game, this, { deckY: TR.deck - BODY_Y, spotZ: -0.15, rearZ: -TR.bedL / 2, frontZ: TR.bedL / 2 - 0.1, reach: TR.rampL, rampCols: this.rampCols,
+      stopped: () => this.van.kmh < 1, onAnim: t => { this.rampT = t; this.applyRamps(); } });
+    this.placeBehind();
   }
 
   buildMesh() {
@@ -36,7 +41,6 @@ export class Trailer {
     for (const sx of [-1, 1]) {
       box(0.1, 0.16, L, sx * (W / 2 - 0.05), y0 - 0.12, 0, steel);                 // longerons
       box(0.06, 0.1, L, sx * (W / 2 + 0.01), y0 + 0.03, 0, galv);                  // rebords
-      box(0.42, 0.04, 0.18, sx * 0.62, y0 + 0.01, 0, deckM);                       // chemins de roulement
       const mg = box(0.36, 0.05, 1.7, sx * (W / 2 + 0.2), TR.wr * 2 + 0.06 - BODY_Y, (TR.axles[0] + TR.axles[1]) / 2, galv); // garde-boue
       mg.rotation.x = 0;
       box(0.06, 0.2, 0.12, sx * (W / 2 - 0.05), y0 - 0.02, -L / 2 + 0.06, orange);  // feux arrière (supports)
@@ -56,8 +60,10 @@ export class Trailer {
     // rampes arrière (pivotent : relevées pendant la route)
     this.ramps = [];
     for (const sx of [-1, 1]) {
-      const piv = new THREE.Group(); piv.position.set(sx * 0.62, y0, -L / 2); g.add(piv);
-      const r = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 1.9), galv); r.position.z = -0.95; r.castShadow = true; piv.add(r);
+      const piv = new THREE.Group(); piv.position.set(sx * TR.rampX, y0, -L / 2); g.add(piv);
+      const r = new THREE.Mesh(new THREE.BoxGeometry(TR.rampW, 0.05, TR.rampL), galv); r.position.set(0, -0.025, -TR.rampL / 2); r.castShadow = true; piv.add(r);
+      for (let k = 1; k < 9; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(TR.rampW - 0.04, 0.025, 0.03), steel); s.position.set(0, 0.01, -k * TR.rampL / 9); piv.add(s); } // barrettes antidérapantes
+      for (const ex of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.07, TR.rampL), steel); e.position.set(ex * (TR.rampW / 2 - 0.015), 0.01, -TR.rampL / 2); piv.add(e); }
       this.ramps.push(piv);
     }
     // plaque + liseré NewGen
@@ -73,13 +79,22 @@ export class Trailer {
     this.applyRamps();
     this.game.scene.add(g);
   }
-  applyRamps() { const down = -Math.asin(Math.min(0.95, TR.deck / 1.9)); for (const r of this.ramps) r.rotation.x = Math.PI / 2 * (1 - this.rampT) + down * this.rampT; } // relevées (route) ↔ posées au sol
+  applyRamps() { for (const r of this.ramps) r.rotation.x = Math.PI / 2 * (1 - this.rampT) + RAMP_DOWN * this.rampT; } // relevées (route) ↔ posées au sol
+  get kmh() { return this.van.kmh; }
 
   buildPhysics() {
     const w = this.game.phys.world;
     this.body = w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(0, BODY_Y + 0.05, 0).setAngularDamping(1.0).setLinearDamping(0.02).setCanSleep(false));
     const y0 = TR.deck - BODY_Y;
     w.createCollider(R.ColliderDesc.cuboid(TR.bedW / 2, 0.1, TR.bedL / 2).setTranslation(0, y0 - 0.1, 0).setMass(TR.mass * 0.85).setFriction(0.5), this.body);
+    // rampes posées : volumes inclinés (actifs seulement quand elles sont au sol) + butée avant du plateau
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), RAMP_DOWN), th = 0.08;
+    const c = new THREE.Vector3(0, -th, -TR.rampL / 2).applyQuaternion(q);
+    this.rampCols = [-1, 1].map(sx => {
+      const col = w.createCollider(R.ColliderDesc.cuboid(TR.rampW / 2, th, TR.rampL / 2).setTranslation(sx * TR.rampX, y0 + c.y, -TR.bedL / 2 + c.z).setRotation(q).setMass(15).setFriction(1.2), this.body);
+      col.setEnabled(false); return col;
+    });
+    w.createCollider(R.ColliderDesc.cuboid(TR.bedW / 2 - 0.15, 0.25, 0.05).setTranslation(0, y0 + 0.25, TR.bedL / 2 - 0.05).setMass(20), this.body);
     w.createCollider(R.ColliderDesc.cuboid(0.15, 0.08, TR.bar / 2).setTranslation(0, TR.hitchY - BODY_Y, TR.bedL / 2 + TR.bar / 2 - 0.3).setMass(TR.mass * 0.15).setSensor(true), this.body); // timon (sans collision)
     const vc = this.vc = w.createVehicleController(this.body);
     vc.indexUpAxis = 1; vc.setIndexForwardAxis = 2;
@@ -106,72 +121,27 @@ export class Trailer {
     const p = new THREE.Vector3(0, 0, back).applyQuaternion(q).add(v.curPos);
     this.body.setTranslation({ x: p.x, y: BODY_Y + 0.05, z: p.z }, true); this.body.setRotation(q, true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    this.readPose(); this.prevPos.copy(this.curPos); this.prevQuat.copy(this.curQuat); this.updatePose(0);
+    this.readPose(); this.prevPos.copy(this.curPos); this.prevQuat.copy(this.curQuat); this.carrier?.updatePose(0);
   }
   readPose() { const t = this.body.translation(), r = this.body.rotation(); this.curPos.set(t.x, t.y, t.z); this.curQuat.set(r.x, r.y, r.z, r.w); }
-  // pose au pas suivant (vitesse × dt) : la voiture verrouillée reste exactement sur le plateau
-  updatePose(dt) {
-    const lv = this.body.linvel(), av = this.body.angvel();
-    this.pose.position.copy(this.curPos).add(new THREE.Vector3(lv.x, lv.y, lv.z).multiplyScalar(dt));
-    const w = new THREE.Vector3(av.x, av.y, av.z), ang = w.length() * dt;
-    this.pose.quaternion.copy(this.curQuat); if (ang > 1e-6) this.pose.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(w.normalize(), ang));
-    this.pose.updateMatrixWorld(true);
-  }
 
-  // Position locale du point de chargement (derrière les rampes) et de la place sur le plateau
-  loadPoint(car) { return new THREE.Vector3(0, 0, -TR.bedL / 2 - 1.9 - car.def.length / 2 + 0.6); }
-  // La voiture est-elle en place derrière la remorque (dans l'axe, à l'arrêt) ?
-  canLoad(car) {
-    if (this.cargo || this.anim || !car || car.locked) return false;
-    const inv = this.curQuat.clone().invert();
-    const lp = car.position.clone().sub(this.curPos).applyQuaternion(inv);
-    const f = car.forward().applyQuaternion(inv);
-    return Math.abs(lp.x) < 1.6 && lp.z < -TR.bedL / 2 && lp.z > -TR.bedL / 2 - car.def.length - 4 && f.z > 0.8 && car.kmh < 2 && this.van.kmh < 1;
-  }
-  worldPoint(x, y, z) { return new THREE.Vector3(x, y, z).applyQuaternion(this.mesh.quaternion).add(this.mesh.position); }
-  rearWorld() { return this.worldPoint(0, 0, -TR.bedL / 2 - 1.5); }
 
-  // Treuil : rampes baissées → voiture tirée sur le plateau → rampes relevées
-  load(car) {
-    return new Promise(res => {
-      car.lockTo(this.pose); car.colliders?.forEach(c => c.setEnabled(false));
-      const from = new THREE.Matrix4().copy(car.locked.local);
-      const to = new THREE.Matrix4().compose(new THREE.Vector3(0, TR.deck - BODY_Y + car.bodyY - 0.02, -0.15), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
-      this.anim = { t: 0, car, from, to, dur: 6, res, kind: 'load' };
-      this.game.audio.hydraulic?.(1.2);
-    });
-  }
-  unload() {
-    return new Promise(res => {
-      const car = this.cargo; if (!car) return res();
-      const lp = this.loadPoint(car);
-      const to = new THREE.Matrix4().compose(new THREE.Vector3(0, car.bodyY + 0.05 - BODY_Y, lp.z), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
-      this.anim = { t: 0, car, from: car.locked.local.clone(), to, dur: 6, res, kind: 'unload' };
-      if (this.cargoCol) { this.game.phys.world.removeCollider(this.cargoCol, true); this.cargoCol = null; }
-      this.game.audio.hydraulic?.(1.2);
-    });
-  }
-  // fin / abandon de contrat : plateau vide, rampes relevées
-  clear() {
-    if (this.cargoCol) { this.game.phys.world.removeCollider(this.cargoCol, true); this.cargoCol = null; }
-    if (this.cargo) this.cargo.onTrailer = null;
-    this.cargo = null; this.anim = null; this.rampT = 0; this.applyRamps();
-  }
-  finishAnim() {
-    const a = this.anim; this.anim = null; const w = this.game.phys.world;
-    if (a.kind === 'load') {
-      this.cargo = a.car; a.car.onTrailer = this;
-      // le poids de la voiture s'ajoute à la remorque ; sa caisse devient un volume de collision du plateau
-      const c = a.car, hy = Math.max(0.4, (c.height || 1.3) / 2 - 0.1);
-      this.cargoCol = w.createCollider(R.ColliderDesc.cuboid(c.width / 2 - 0.1, hy, c.def.length / 2 - 0.15).setTranslation(0, TR.deck - BODY_Y + hy + 0.1, -0.15).setMass(c.def.mass).setFriction(0.4), this.body);
-    } else {
-      const c = a.car; this.cargo = null; c.onTrailer = null;
-      const m = new THREE.Matrix4().multiplyMatrices(this.pose.matrixWorld, a.to), p = new THREE.Vector3(), q = new THREE.Quaternion(); m.decompose(p, q, new THREE.Vector3());
-      c.unlock(); c.colliders?.forEach(k => k.setEnabled(true));
-      const f = new THREE.Vector3(0, 0, 1).applyQuaternion(q); c.teleport(p.x, Math.max(0, p.y - c.bodyY - 0.05), p.z, Math.atan2(f.x, f.z));
-    }
-    a.res();
-  }
+  // chargement : délégué au plateau partagé (voir carrier.js)
+  get cargo() { return this.carrier.cargo; }
+  get anim() { return this.carrier.anim; }
+  loadPoint(car) { return this.carrier.loadPoint(car); }
+  canLoad(car) { return this.carrier.canLoad(car); }
+  worldPoint(x, y, z) { return this.carrier.worldPoint(x, y, z); }
+  rearWorld() { return this.carrier.rearWorld(); }
+  load(car) { return this.carrier.load(car); }
+  get rampsDown() { return this.carrier.rampsDown; }
+  setRamps(d) { return this.carrier.setRamps(d); }
+  onDeck(car) { return this.carrier.onDeck(car); }
+  canStrap(car) { return this.carrier.canStrap(car); }
+  strap(car) { this.carrier.strap(car); }
+  unstrap() { this.carrier.unstrap(); }
+  unload() { return this.carrier.unload(); }
+  clear() { this.carrier.clear(); }
 
   step(dt) {
     this.prevPos.copy(this.curPos); this.prevQuat.copy(this.curQuat);
@@ -188,21 +158,7 @@ export class Trailer {
       this.body.applyTorqueImpulse({ x: 0, y: -Math.sign(rel) * (Math.abs(rel) - lim) * m * 60 * dt - av.y * m * 0.5 * dt, z: 0 }, true);
     }
     this.readPose();
-    if (this.anim) {
-      const a = this.anim; a.t += dt; const k = Math.min(1, a.t / a.dur);
-      // 0–15 % rampes qui descendent, 15–85 % treuil, 85–100 % rampes qui remontent
-      this.rampT = k < 0.15 ? k / 0.15 : k > 0.85 ? (1 - k) / 0.15 : 1;
-      const m = THREE.MathUtils.smoothstep(k, 0.15, 0.85);
-      const p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), p1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), s = new THREE.Vector3();
-      a.from.decompose(p0, q0, s); a.to.decompose(p1, q1, s);
-      const p = p0.clone().lerp(p1, m), lift = Math.sin(m * Math.PI) * 0.12; p.y += lift; // petite bosse au passage de la rampe
-      const pitch = (a.kind === 'load' ? -1 : 1) * Math.sin(m * Math.PI) * 0.12;
-      const q = q0.clone().slerp(q1, m).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), pitch));
-      a.car.locked.local.compose(p, q, new THREE.Vector3(1, 1, 1));
-      this.applyRamps();
-      if (k >= 1) this.finishAnim();
-    }
-    this.updatePose(dt);
+    this.carrier.step(dt);
   }
   render(alpha, dt) {
     this.mesh.position.lerpVectors(this.prevPos, this.curPos, alpha);

@@ -335,11 +335,34 @@ export class Game {
       const b = it.blocked?.(); if (b) { blockedMsg = b; continue; }
       if (d < bd) { bd = d; best = it; }
     }
+    if (!best) { const c = this.carrierPrompt(p); if (c?.blocked) blockedMsg = c.blocked; else if (c) best = c; }
     // borne des contrats (hors contrat actif)
     if (!best && !this.missions.active && V(L.kiosk.x, p.y, L.kiosk.z).distanceTo(p) < 2.2) best = { label: 'Consulter les contrats', onUse: () => { this.input.unlock(); this.panels.tablet('contracts'); } };
     if (best) { this.activeInteraction = best; this.hud.prompt(best.label, 'E'); }
     else if (blockedMsg) this.hud.prompt(blockedMsg, '!');
     else { const v = this.nearestVehicle(); this.hud.prompt(v ? `Monter dans : ${v.name}` : null, 'F'); }
+  }
+
+  // plateaux porte-voiture (remorque, dépanneuse…) : boutons rampes et sangles, toujours disponibles à pied
+  carriers() { return [this.trailer?.carrier, ...this.drivables().map(v => v.carrier)].filter(Boolean); }
+  carrierPrompt(p) {
+    let best = null, bd = 1e9;
+    const offer = (d, r, it) => { if (d < r && d < bd) { bd = d; best = it; } };
+    for (const c of this.carriers()) {
+      if (c.anim) continue;
+      const dist = (x, z) => c.worldPoint(x, 0, z).setY(p.y).distanceTo(p);
+      const dRear = Math.min(dist(1.6, c.o.rearZ), dist(-1.6, c.o.rearZ), dist(0, c.o.rearZ - c.o.reach - 0.6));
+      const dSide = Math.min(dist(1.7, c.o.spotZ), dist(-1.7, c.o.spotZ));
+      if (c.cargo) offer(dSide, 2.6, { label: `Retirer les sangles (${c.cargo.name})`, onUse: () => { c.unstrap(); this.hud.notify('Sangles retirées', c.rampsReady ? 'Descendez la voiture en marche arrière, doucement.' : 'Baissez les rampes pour descendre la voiture.'); } });
+      else { const car = this.drivables().find(v => c.canStrap(v)); if (car) offer(dSide, 2.6, { label: `Sangler la ${car.name} (4 sangles)`, onUse: () => { c.strap(car); this.hud.notify('Voiture sanglée', 'Relevez les rampes avant de partir.'); } }); }
+      if (c.rampCols.length) {
+        if (c.rampsDown) {
+          const under = this.drivables().find(v => c.onRamps(v));
+          offer(dRear, 2.4, under ? { blocked: 'Voiture sur les rampes : impossible de les relever' } : { label: 'Relever les rampes', onUse: () => c.setRamps(false) });
+        } else offer(dRear, 2.4, !c.o.stopped() ? { blocked: 'Arrêtez le fourgon pour baisser les rampes' } : { label: 'Baisser les rampes', onUse: () => { c.setRamps(true); this.hud.notify('Rampes baissées', 'Montez la voiture doucement, dans l’axe, puis sanglez-la.'); } });
+      }
+    }
+    return best;
   }
 
   updateMenuCam(dt) {

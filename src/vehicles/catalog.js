@@ -80,6 +80,13 @@ Object.assign(CATALOG, {
 export const CLIENT_CARS = ['ferrari_f8', 'ferrari_roma', 'lambo_svj', 'lambo_revuelto', 'lambo_urus', 'rolls_phantom', 'rolls_cullinan', 'bmw_m4csl', 'bmw_i8', 'bmw_x5m', 'amg_gt', 'g63', 'porsche_gt3', 'mclaren_720s', 'bugatti_chiron', 'aston_db11'];
 // Fourgons (modèles réels, CC-BY 4.0)
 Object.assign(CATALOG, {
+  // Dépanneuse plateau : vrai modèle « LCT 3000 » (camion caisse) dont la caisse est découpée, plateau basculant ajouté
+  truck_plateau: car('generico-caminhao', { name: 'Dépanneuse plateau LCT 3000', brand: 'LCT', category: 'service', value: 89000, paint: 0xf2f2ee, length: 6.02, wheelR: 0.42,
+    mass: 4300, power: 120000, fmax: 0.55, vmax: 115, gears: 5, idle: 650, redline: 3200, grip: 1.8, steer: 0.52, susp: { rest: 0.32, k: 30, travel: 0.2 },
+    sound: { base: 24, ratio2: 0.5, mix2: 0.12, cut: 340, cutThr: 800, rumble: 0.5, gain: 0.26, type2: 'triangle', rate: [0.4, 1.05], body: 0.95, cutS: 650, cutThrS: 1500, gainS: 0.6 },
+    fuel: 120, consumption: 19, paintMats: ['lct3000_Bodymat'], hide: /Reardoor/, cutBox: { re: /Body_lct/, zMax: 0.95 },
+    bed: { z0: 0.95, z1: -4.0, top: 1.12, w: 2.3 },
+    credit: ['LCT 3000 ’95 - Low poly model', 'Daniel Zhabotinsky', 'https://sketchfab.com/3d-models/663a0953c038434a918cb85725c88ffa'] }),
   van_sprinter: car('mercedes-benz-sprinter', { name: 'Mercedes-Benz Sprinter NewGen', brand: 'Mercedes-Benz', category: 'service', value: 52000, paint: 0x15191f, length: 5.93, wheelR: 0.37,
     mass: 2500, power: 140000, fmax: 0.8, vmax: 165, gears: 6, idle: 800, redline: 4600, grip: 1.9, steer: 0.6, susp: { rest: 0.3, k: 38, travel: 0.22 },
     sound: { base: 26, ratio2: 0.5, mix2: 0.12, cut: 380, cutThr: 900, rumble: 0.45, gain: 0.24, type2: 'triangle', rate: [0.42, 1.15], body: 0.9, cutS: 700, cutThrS: 1600, gainS: 0.55 },

@@ -9,6 +9,8 @@ Toutes les ressources externes, leur origine et leur licence. Rien n'est présen
 | Ciel HDRI « Venice Sunset » 1k | `assets/env/venice_sunset_1k.hdr` | **Poly Haven**, via les exemples three.js | **CC0** | reflets / éclairage d'environnement |
 | Boucle moteur `loop_0.wav` | `assets/sounds/engine_loop_0.wav` | « racing car engine sound loops » par **domasx2**, OpenGameArt — dérivé d'un enregistrement du domaine public (pdsounds.org) | **CC0** | son moteur de tous les véhicules (hauteur = régime) |
 | Boucle moteur `loop_5_0.wav` | `assets/sounds/engine_loop_5_0.wav` | même source | **CC0** | réserve (non utilisée pour l'instant) |
+| Camion « LCT 3000 ’95 - Low poly model » (caisse retirée → dépanneuse plateau) | `assets/models/cars/generico-caminhao.glb` | **Daniel Zhabotinsky** (Sketchfab, https://sketchfab.com/3d-models/663a0953c038434a918cb85725c88ffa), fichier repris du dépôt GitHub pedrosoandre/carros | **CC-BY 4.0** | dépanneuse plateau achetable ; le plateau basculant et le treuil sont procéduraux |
+| Remorque porte-voiture | — | **procédurale** (code, src/vehicles/trailer.js) : aucun modèle 3D libre trouvé | — | remorque du fourgon |
 | Three.js 0.170 | CDN jsDelivr | mrdoob et contributeurs | MIT | moteur 3D |
 | Rapier 3D 0.14 (compat) | CDN jsDelivr | Dimforge | Apache 2.0 | physique, véhicules, personnage |
 

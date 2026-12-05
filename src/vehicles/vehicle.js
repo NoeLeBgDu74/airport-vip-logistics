@@ -7,6 +7,7 @@ import { CATALOG } from './catalog.js';
 import { buildVan, buildWheel, buildCab } from './vanModel.js';
 import { prepareModel } from './modelPrep.js';
 import { loadGLB } from '../core/assets.js';
+import { cutBox, buildFlatbed } from './flatbed.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const _q = new THREE.Quaternion(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3(), _r = new THREE.Vector3();
@@ -30,6 +31,11 @@ export class Vehicle {
     const v = new Vehicle(game, id, opts);
     await v.buildVisual();
     if (opts.static) v.buildStatic(opts); else v.buildPhysics(opts);
+    if (v.def.bed && !opts.static) { // dépanneuse : plateau basculant + collision du plateau
+      const b = v.def.bed, fb = buildFlatbed(v, b); v.carrier = fb.carrier; v.bedApply = fb.apply;
+      fb.carrier.o.deckY = b.top + v.visual.position.y;
+      v.colliders.push(game.phys.world.createCollider(R.ColliderDesc.cuboid(b.w / 2, 0.1, (b.z0 - b.z1) / 2).setTranslation(0, fb.carrier.o.deckY - 0.1, (b.z0 + b.z1) / 2).setMass(400).setFriction(0.5), v.body));
+    }
     return v;
   }
   constructor(game, id, opts) {
@@ -61,6 +67,7 @@ export class Vehicle {
       // modèle réel préparé automatiquement (échelle, orientation, roues découpées, volant)
       const g = await loadGLB(def.file);
       const p = prepareModel(g.scene.clone(true), def);
+      if (def.cutBox) cutBox(p.root, def.cutBox.re, def.cutBox.zMax); // camion caisse → châssis nu (dépanneuse)
       visual.add(p.root);
       if (def.cab === 'van') { // modèle sans habitacle : poste de conduite détaillé (volant animé)
         const cab = buildCab(def, def.cabHalf || 1.0, new THREE.MeshStandardMaterial({ color: 0x0a0b0d, roughness: 0.6 }), true); p.root.add(cab);
@@ -304,6 +311,7 @@ export class Vehicle {
     if (this.driver) this.stats.maxKmh = Math.max(this.stats.maxKmh, this.kmh);
     this.brakeLamp = (brkIn > 0.05 && aspd > 0.3) || (this.reverse && thrIn > 0.05) ? 1 : 0;
     this.readPose();
+    this.carrier?.step(dt); // dépanneuse : treuil + pose du plateau
   }
 
   // Déformation locale de la carrosserie au point d'impact

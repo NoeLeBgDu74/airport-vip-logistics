@@ -104,18 +104,23 @@ class Mission001 {
       g.hud.notify('Clés remises', `${this.client.name} vous confie la ${car.name}. Le chrono démarre.`);
       this.timeT = performance.now();
       car.stats = { harsh: 0, impacts: 0, maxKmh: 0, dist: 0 };
-      // 4. charger la voiture sur la remorque (treuil)
+      // 4. monter la voiture sur la remorque par les rampes, puis la sangler
       const tr = g.trailer, dest = this.destSite;
       this.timeT = performance.now(); car.stats = { harsh: 0, impacts: 0, maxKmh: 0, dist: 0 };
       await this.until(() => {
-        if (g.current === car) this.obj('Placez la voiture derrière la remorque', 'Dans l’axe, juste derrière les rampes · puis sortez (F)', () => tr.rearWorld());
-        else if (g.current === g.van) this.obj('Garez le fourgon', 'La voiture doit pouvoir se mettre derrière la remorque · F pour sortir', () => car.position);
-        else this.obj(tr.canLoad(car) ? 'Chargez la voiture au treuil' : 'Montez dans la ' + car.name, tr.canLoad(car) ? 'Arrière de la remorque' : 'Amenez-la derrière la remorque (F)', () => tr.canLoad(car) ? tr.rearWorld() : car.position);
-        return tr.canLoad(car) && !g.current;
-      }).then(() => this.interact(() => tr.rearWorld(), 'Charger la voiture (treuil + sangles)', 2.6, () => tr.canLoad(car) ? null : 'Voiture mal placée ou en mouvement'));
-      g.audio.strap();
-      await tr.load(car);
-      g.hud.notify('Voiture chargée', `${car.name} sanglée sur le plateau. Direction : ${dest.name}.`);
+        const rear = () => tr.rearWorld(), side = () => tr.worldPoint(1.7, 0, -0.15);
+        if (tr.cargo === car) return true;
+        if (tr.onDeck(car)) {
+          if (g.current === car) this.obj('Arrêtez-vous et sortez', 'Voiture sur le plateau · frein à main · F pour sortir', side);
+          else this.obj('Sanglez la voiture', 'Sur le côté de la remorque · E', side);
+        } else if (!tr.rampsDown) {
+          if (g.current) this.obj('Baissez les rampes de la remorque', 'Garez-vous, sortez (F), puis E à l’arrière de la remorque', rear);
+          else this.obj('Baissez les rampes de la remorque', 'Arrière de la remorque · E', rear);
+        } else if (g.current === car) this.obj('Montez la voiture sur la remorque', 'Dans l’axe des rampes, au pas · arrêtez-vous contre la butée', side);
+        else this.obj('Montez dans la ' + car.name, 'Placez-la dans l’axe derrière les rampes (F)', () => car.position);
+        return false;
+      });
+      g.hud.notify('Voiture chargée', `${car.name} sanglée sur le plateau. Relevez les rampes, puis direction : ${dest.name}.`);
       // 5. trajet vers B avec le fourgon
       const destPos = V(dest.car.x, 0, dest.car.z);
       await this.until(() => {
@@ -125,11 +130,18 @@ class Mission001 {
         return near && !g.current && g.van.kmh < 1;
       });
       this.delivered = true; this.deliverTime = this.elapsed(); g.hud.setTimer(null);
-      // 6. décharger
-      this.obj('Déchargez la voiture', 'Arrière de la remorque', () => tr.rearWorld());
-      await this.interact(() => tr.rearWorld(), 'Décharger la voiture (treuil)', 2.6, () => g.van.kmh > 1 ? 'Fourgon en mouvement' : null);
-      g.audio.strap();
-      await tr.unload();
+      // 6. décharger : rampes, sangles, marche arrière
+      await this.until(() => {
+        const rear = () => tr.rearWorld(), side = () => tr.worldPoint(1.7, 0, -0.15);
+        const off = tr.cargo !== car && !tr.onDeck(car) && !tr.carrier.onRamps(car) && car.position.y < car.bodyY + 0.3;
+        if (off) return true;
+        if (!tr.rampsDown) this.obj('Baissez les rampes', 'Arrière de la remorque · E', rear);
+        else if (tr.cargo === car) this.obj('Retirez les sangles', 'Sur le côté de la remorque · E', side);
+        else if (g.current === car) this.obj('Descendez la voiture en marche arrière', 'Doucement, dans l’axe des rampes', rear);
+        else this.obj('Montez dans la ' + car.name, 'Puis reculez pour descendre de la remorque (F)', () => car.position);
+        return false;
+      });
+      g.hud.notify('Voiture déchargée', 'Garez-la puis remettez les clés au destinataire.');
       // 7. remise au destinataire
       const rcpt = { ...pick(CLIENTS.filter(c => c !== this.client)) };
       g.client.show(rcpt, dest.client);
