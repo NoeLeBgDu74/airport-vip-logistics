@@ -86,7 +86,7 @@ export class Vehicle {
       }
       const sw = find(/^steering_wheel$/i);
       if (sw) {
-        const sc = center(sw); this.seat = new THREE.Vector3(sc.x, sc.y + 0.3, sc.z - 0.78); // tête du conducteur, derrière le volant
+        const sc = center(sw); this.seat = new THREE.Vector3(sc.x, sc.y + 0.27, sc.z - 0.5); // tête du conducteur, derrière le volant
       } else this.seat = new THREE.Vector3(0.38, 1.05, 0.0);
       // ombre de contact (texture d'occlusion fournie avec le modèle Ferrari)
       if (/ferrari/.test(res.url)) {
@@ -192,7 +192,8 @@ export class Vehicle {
     if (this.reverse && inp.throttle > 0.5 && aspd < 0.7) this.reverse = false;
     let thrIn = inp.throttle, brkIn = inp.brake;
     if (this.reverse) { thrIn = inp.brake; brkIn = inp.throttle; }
-    if (this.fuel <= 0 || !this.driver) thrIn = 0;
+    if (this.fuel <= 0) thrIn = 0;
+    if (!this.driver) { thrIn = 0; brkIn = 1; this.reverse = false; } // véhicule abandonné : freins serrés, il s'arrête
     this.thr += (thrIn - this.thr) * Math.min(1, dt * 7);
     this.handbrake = inp.handbrake;
 

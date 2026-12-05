@@ -188,7 +188,7 @@ export class CargoPlane {
   buildPhysics() {
     const w = this.ctx.phys.world, g = this.group;
     const q = new THREE.Quaternion().setFromEuler(g.rotation);
-    this.body = w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(g.position.x, 0, g.position.z).setRotation(q));
+    this.body = w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(g.position.x, 0, g.position.z).setRotation(q));
     const cub = (hx, hy, hz, x, y, z) => w.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(1.0), this.body);
     const L = HOLD0 - HOLD1;
     cub(2.95, (FLOOR - (CY - RAD)) / 2, L / 2, 0, (FLOOR + CY - RAD) / 2, (HOLD0 + HOLD1) / 2);   // plancher + ventre
@@ -262,11 +262,16 @@ export class CargoPlane {
   panelWorld() { return this.worldPoint(5.5, 0, 6); }
 
   // Déplacement (roulage / décollage) : pos monde + cap + tangage
-  setPose(x, y, z, yaw, pitch = 0) {
+  setPose(x, y, z, yaw, pitch = 0, moving = false) {
     this.group.position.set(x, y, z); this.group.rotation.set(pitch, yaw, 0, 'YXZ');
     if (this.body) {
       const q = new THREE.Quaternion().setFromEuler(this.group.rotation);
-      this.body.setNextKinematicTranslation({ x, y, z }); this.body.setNextKinematicRotation(q);
+      // À l'arrêt : corps FIXE (le contrôleur du personnage de Rapier reste bloqué sur un plancher cinématique) ;
+      // il ne devient cinématique que pendant le roulage / décollage (moving = true).
+      const want = moving ? R.RigidBodyType.KinematicPositionBased : R.RigidBodyType.Fixed;
+      if (this.body.bodyType() !== want) this.body.setBodyType(want, true);
+      if (moving) { this.body.setNextKinematicTranslation({ x, y, z }); this.body.setNextKinematicRotation(q); }
+      else { this.body.setTranslation({ x, y, z }, true); this.body.setRotation(q, true); }
     }
   }
 

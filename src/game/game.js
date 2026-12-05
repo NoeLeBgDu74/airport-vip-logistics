@@ -127,6 +127,8 @@ export class Game {
     this.van.teleport(L.van.x, 0, L.van.z, L.van.yaw); this.van.fuel = this.van.def.fuel;
     this.missions.idle();
     this.state = 'play'; this.hud.show(true); this.input.wantLock = true;
+    const resumed = profile.flags.introSeen && this.restoreWorld(profile.world);
+    if (!this._saveHooks) { this._saveHooks = true; addEventListener('pagehide', () => this.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); }); }
     this.audio.startMusic('game'); this.audio.startAmbience(); this.audio.ambienceLevel(1);
     this.update(0.016);
     fade.classList.add('out');
@@ -136,13 +138,40 @@ export class Game {
       profile.flags.introSeen = true; this.save();
       this.hud.notify('Bienvenue', `${profile.company} démarre avec ${profile.money.toLocaleString('fr-FR')} € et un fourgon de service.`);
     }
-    this.hud.notify('Votre véhicule', 'Le fourgon de service NewGen est juste à côté de vous : F pour monter.');
+    if (resumed) {
+      this.hud.notify('Partie reprise', 'Vous reprenez là où vous vous étiez arrêté.');
+      const mid = profile.world.mission;
+      if (mid) { this.missions.accept(mid); this.hud.notify('Contrat repris', 'Le contrat en cours repart de la prise en charge chez le client.'); }
+    } else this.hud.notify('Votre véhicule', 'Le fourgon de service NewGen est juste à côté de vous : F pour monter.');
     this.input.lock();
   }
   save() {
-    if (!this.profile) return;
+    if (!this.profile || this.state !== 'play') return;
     this.profile.timeOfDay = this.env.time;
+    // position dans le monde : on reprend exactement là où on était
+    const v = this.current, p = v ? v.position : this.player.pos, van = this.van;
+    const a = this.missions.active;
+    this.profile.world = {
+      x: p.x, y: p.y, z: p.z, yaw: v ? v.yaw() : this.player.facing, camYaw: this.rig.yaw,
+      inVan: v === van, inCar: !!v && v !== van,
+      van: { x: van.position.x, z: van.position.z, yaw: van.yaw(), fuel: van.fuel },
+      mission: a ? (a.data?.id || a.def?.id || null) : null,
+    };
     writeSlot(this.slot, this.profile);
+  }
+  // Restaure la position sauvegardée (appelé au chargement d'une partie)
+  restoreWorld(w) {
+    const ok = n => Number.isFinite(n) && Math.abs(n) < 5000;
+    if (!w || !ok(w.x) || !ok(w.z)) return false;
+    const vanW = w.van;
+    if (vanW && ok(vanW.x) && ok(vanW.z)) { this.van.teleport(vanW.x, 0, vanW.z, vanW.yaw || 0); if (Number.isFinite(vanW.fuel)) this.van.fuel = Math.max(5, vanW.fuel); }
+    // en hauteur (soute de l'avion, rampe) ou dans la voiture du client : on repose le joueur au sol, à côté du fourgon
+    const lifted = !ok(w.y) || w.y > 1.2 || w.inCar;
+    if (w.inVan) { this.enterVehicle(this.van); }
+    else if (lifted) { const d = this.van.doorPoint(); this.player.setPosition(d.x, 0.3, d.z, this.van.yaw()); }
+    else this.player.setPosition(w.x, Math.max(0.3, w.y + 0.3), w.z, w.yaw || 0);
+    if (Number.isFinite(w.camYaw)) this.rig.yaw = w.camYaw;
+    return true;
   }
 
   // ---------- Interactions (touche E) ----------
@@ -192,7 +221,7 @@ export class Game {
     if (!force && v.kmh > 8) return this.hud.notify('Trop rapide', 'Arrêtez le véhicule avant d’en sortir.');
     const dp = v.doorPoint(), gy = Math.max(0, v.position.y - v.bodyY + 0.05);
     v.driver = null; v.input = { throttle: 0, brake: 0, steer: 0, handbrake: true }; this.current = null;
-    this.player.setActive(true); this.player.setPosition(dp.x, gy + 0.05, dp.z, v.yaw());
+    this.player.setActive(true); this.player.setPosition(dp.x, gy + 0.3, dp.z, v.yaw()); // un peu au-dessus du sol : la capsule ne doit jamais commencer enfoncée dans un plancher (soute)
     this.audio.door(true);
     this.rig.yaw = v.yaw() + Math.PI; this.rig.setMode('foot-' + this.rig.footMode);
   }
@@ -236,6 +265,7 @@ export class Game {
       if (this.profile && st !== 'menu') { this.profile.playtime += dt; this.company.tick(dt * this.env.speed * (this.env.cycle ? 1 : 0)); }
       this.env.update(dt, this.cine.playing ? this.engine.camera.position : this.focusPos());
       if (st === 'play') this.missions.update(dt);
+      if (st === 'play' && !this.cine.playing && (this.autoSaveT = (this.autoSaveT ?? 30) - dt) <= 0) { this.autoSaveT = 30; this.save(); } // sauvegarde auto
       // tir de pneus
       const slip = this.current ? this.current.slip : 0; this.audio.tire(slip);
     }
@@ -305,7 +335,7 @@ export class Game {
   async departure(dest) {
     const p = this.plane, rz = L.runway.z, tz = L.taxiway.z, jet = this.audio.createJet();
     const f = { v: 0, x: 0, y: 0, pitch: 0 };
-    const pose = (x, y, z, yaw, pitch = 0) => { p.setPose(x, y, z, yaw, pitch); p.group.updateMatrixWorld(true); };
+    const pose = (x, y, z, yaw, pitch = 0) => { p.setPose(x, y, z, yaw, pitch, true); p.group.updateMatrixWorld(true); };
     const P = (x, y, z) => () => p.worldPoint(x, y, z);
     await this.cine.play([
       { dur: 7, linear: true, pos: () => V(L.stand.x + 26, 2.2, L.stand.z + 30), look: P(0, 5, -18), fov: 40, caption: `VOL NG 7741 · ${dest.toUpperCase()}`, sub: 'REPOUSSAGE',
