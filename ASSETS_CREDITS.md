@@ -53,3 +53,28 @@ Source : Sketchfab, licence **CC-BY 4.0** (attribution obligatoire), récupéré
 | Fichier | Modèle | Auteur | Source | Licence |
 |---|---|---|---|---|
 | jumbo_airliner.glb | Jumbo Wide Body Airliner (747), découpé en jeu : nez relevable, train escamotable | mint.gg (owned artifact) | https://cdn.mint.gg/owned-artifacts/ | CC0 |
+
+## Sons moteur (vrais enregistrements par modèle)
+
+Deux boucles de 2 s (bas et haut régime) ont été découpées dans chaque enregistrement, puis mélangées en jeu selon le régime. Quand le modèle exact n'existait pas, un modèle proche a été pris (indiqué dans la colonne « Enregistrement »).
+
+| Véhicule (id) | Enregistrement | Auteur | Source | Licence |
+|---|---|---|---|---|
+| ferrari_f8 | Ferrari F8 Tributo | FiExhaust (YouTube) | https://commons.wikimedia.org/wiki/File:Ferrari_F8_Tributo_-_engine_and_exhaust_sound_(YouTube_c-4R7yiua98).opus | CC BY 3.0 |
+| ferrari_roma | Ferrari Roma | Hungarian Supercar Spotters (YouTube) | https://commons.wikimedia.org/wiki/File:Ferrari_Roma_-_engine_and_exhaust_sound_(YouTube_Rs9bRm4e3YE).opus | CC BY 3.0 |
+| lambo_svj | Lamborghini Aventador SVJ | ePic eXhaust (YouTube) | https://commons.wikimedia.org/wiki/File:Lamborghini_Aventador_SVJ_-_engine_and_exhaust_sound_(YouTube_zqv9zLtHsUM).opus | CC BY 3.0 |
+| lambo_revuelto | Lamborghini Aventador SV | Erwin Lindsen (YouTube) | https://commons.wikimedia.org/wiki/File:Lamborghini_Aventador_SV_-_engine_and_exhaust_sound_(YouTube_qll6WBfaXvM).opus | CC BY 3.0 |
+| lambo_urus | Lamborghini Urus | Hungarian Supercar Spotters (YouTube) | https://commons.wikimedia.org/wiki/File:Lamborghini_Urus_-_engine_and_exhaust_sound_(YouTube_VohRqzrnZ2U).opus | CC BY 3.0 |
+| rolls_phantom | Bentley Flying Spur | AfricaAuddyTech (YouTube) | https://commons.wikimedia.org/wiki/File:Bentley_Flying_Spur_-_engine_and_exhaust_sound_(YouTube_v13IJJNpR4g).opus | CC BY 3.0 |
+| bmw_m4csl | BMW M4 Competition | LA VLOGS (YouTube) | https://commons.wikimedia.org/wiki/File:BMW_M4_Competition_-_engine_and_exhaust_sound_(YouTube_cURoZmhp53c).opus | CC BY 3.0 |
+| ferrari_458 | Ferrari 458 Speciale | TvdL Films (YouTube) | https://commons.wikimedia.org/wiki/File:Ferrari_458_Speciale_-_engine_and_exhaust_sound_(YouTube_nltPXKAN6BI).opus | CC BY 3.0 |
+| rolls_cullinan | Bentley Bentayga | FOUR PIPES ONLY (YouTube) | https://commons.wikimedia.org/wiki/File:Bentley_Bentayga_-_engine_and_exhaust_sound_(YouTube_OjhC7D9RT9M).opus | CC BY 3.0 |
+| bmw_i8 | BMW i8 | Erwin Lindsen (YouTube) | https://commons.wikimedia.org/wiki/File:BMW_i8_-_engine_and_exhaust_sound_(YouTube_IzZtX5KCbvs).opus | CC BY 3.0 |
+| bmw_x5m | BMW X5 M | Alperen şahin (YouTube) | https://commons.wikimedia.org/wiki/File:BMW_X5_M_-_engine_and_exhaust_sound_(YouTube_sZW0aw9RP8w).opus | CC BY 3.0 |
+| amg_gt | Mercedes-Benz AMG GT with Fi Exhaust | FiExhaust (YouTube) | https://commons.wikimedia.org/wiki/File:Mercedes-Benz_AMG_GT_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_7gjJqa_xtV0).opus | CC BY 3.0 |
+| g63 | Mercedes-Benz G63 | DEXi (YouTube) | https://commons.wikimedia.org/wiki/File:Mercedes-Benz_G63_-_engine_and_exhaust_sound_(YouTube_gQpcuxAI_6U).opus | CC BY 3.0 |
+| porsche_gt3 | Porsche 911 GT3 (997) | ProRallyVids (YouTube) | https://commons.wikimedia.org/wiki/File:Porsche_911_GT3_(997)_-_engine_and_exhaust_sound_(YouTube_3WHXKH_Ouc).opus | CC BY 3.0 |
+| mclaren_720s | McLaren 720S with Novitec exhaust | Supercars67 (YouTube) | https://commons.wikimedia.org/wiki/File:McLaren_720S_with_Novitec_exhaust_-_engine_and_exhaust_sound_(YouTube_XfgP-gX7KNg).opus | CC BY 3.0 |
+| bugatti_chiron | Bugatti Chiron | aTOz (YouTube) | https://commons.wikimedia.org/wiki/File:Bugatti_Chiron_-_engine_and_exhaust_sound_(YouTube_BtBU0O3j_ZE).opus | CC BY 3.0 |
+| aston_db11 | Aston Martin DB11 | Automotive Shots (YouTube) | https://commons.wikimedia.org/wiki/File:Aston_Martin_DB11_-_engine_and_exhaust_sound_(YouTube_w8H8cAKQeeU).opus | CC BY 3.0 |
+| van_sprinter | racing car engine sound loops | domasx2 | https://opengameart.org/content/racing-car-engine-sound-loops | CC0 |

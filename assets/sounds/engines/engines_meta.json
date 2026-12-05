@@ -103,5 +103,155 @@
    "centroid": 485,
    "t": 39.2
   }
+ },
+ "ferrari_458": {
+  "title": "Ferrari 458 Speciale - engine and exhaust sound (YouTube nltPXKAN6BI).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:Ferrari_458_Speciale_-_engine_and_exhaust_sound_(YouTube_nltPXKAN6BI).opus",
+  "license": "CC BY 3.0",
+  "artist": "TvdL Films (YouTube)",
+  "cyl": 8,
+  "low": {
+   "centroid": 911,
+   "t": 6.8
+  },
+  "high": {
+   "centroid": 2342,
+   "t": 17.8
+  }
+ },
+ "rolls_cullinan": {
+  "title": "Bentley Bentayga - engine and exhaust sound (YouTube OjhC7D9RT9M).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:Bentley_Bentayga_-_engine_and_exhaust_sound_(YouTube_OjhC7D9RT9M).opus",
+  "license": "CC BY 3.0",
+  "artist": "FOUR PIPES ONLY (YouTube)",
+  "cyl": 12,
+  "low": {
+   "centroid": 257,
+   "t": 460.5
+  },
+  "high": {
+   "centroid": 1731,
+   "t": 207.8
+  }
+ },
+ "bmw_i8": {
+  "title": "BMW i8 - engine and exhaust sound (YouTube IzZtX5KCbvs).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:BMW_i8_-_engine_and_exhaust_sound_(YouTube_IzZtX5KCbvs).opus",
+  "license": "CC BY 3.0",
+  "artist": "Erwin Lindsen (YouTube)",
+  "cyl": 3,
+  "low": {
+   "centroid": 615,
+   "t": 38.2
+  },
+  "high": {
+   "centroid": 1094,
+   "t": 16.8
+  }
+ },
+ "bmw_x5m": {
+  "title": "BMW X5 M - engine and exhaust sound (YouTube sZW0aw9RP8w).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:BMW_X5_M_-_engine_and_exhaust_sound_(YouTube_sZW0aw9RP8w).opus",
+  "license": "CC BY 3.0",
+  "artist": "Alperen şahin (YouTube)",
+  "cyl": 8,
+  "low": {
+   "centroid": 767,
+   "t": 38.0
+  },
+  "high": {
+   "centroid": 1281,
+   "t": 50.2
+  }
+ },
+ "amg_gt": {
+  "title": "Mercedes-Benz AMG GT with Fi Exhaust - engine and exhaust sound (YouTube 7gjJqa xtV0).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:Mercedes-Benz_AMG_GT_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_7gjJqa_xtV0).opus",
+  "license": "CC BY 3.0",
+  "artist": "FiExhaust (YouTube)",
+  "cyl": 8,
+  "low": {
+   "centroid": 1617,
+   "t": 23.2
+  },
+  "high": {
+   "centroid": 1990,
+   "t": 3.8
+  }
+ },
+ "g63": {
+  "title": "Mercedes-Benz G63 - engine and exhaust sound (YouTube gQpcuxAI 6U).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:Mercedes-Benz_G63_-_engine_and_exhaust_sound_(YouTube_gQpcuxAI_6U).opus",
+  "license": "CC BY 3.0",
+  "artist": "DEXi (YouTube)",
+  "cyl": 8,
+  "low": {
+   "centroid": 760,
+   "t": 28.0
+  },
+  "high": {
+   "centroid": 2254,
+   "t": 67.5
+  }
+ },
+ "porsche_gt3": {
+  "title": "Porsche 911 GT3 (997) - engine and exhaust sound (YouTube 3WHXKH Ouc).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:Porsche_911_GT3_(997)_-_engine_and_exhaust_sound_(YouTube_3WHXKH_Ouc).opus",
+  "license": "CC BY 3.0",
+  "artist": "ProRallyVids (YouTube)",
+  "cyl": 6,
+  "low": {
+   "centroid": 349,
+   "t": 251.0
+  },
+  "high": {
+   "centroid": 1666,
+   "t": 420.8
+  }
+ },
+ "mclaren_720s": {
+  "title": "McLaren 720S with Novitec exhaust - engine and exhaust sound (YouTube XfgP-gX7KNg).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:McLaren_720S_with_Novitec_exhaust_-_engine_and_exhaust_sound_(YouTube_XfgP-gX7KNg).opus",
+  "license": "CC BY 3.0",
+  "artist": "Supercars67 (YouTube)",
+  "cyl": 8,
+  "low": {
+   "centroid": 824,
+   "t": 25.5
+  },
+  "high": {
+   "centroid": 1980,
+   "t": 99.8
+  }
+ },
+ "bugatti_chiron": {
+  "title": "Bugatti Chiron - engine and exhaust sound (YouTube BtBU0O3j ZE).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:Bugatti_Chiron_-_engine_and_exhaust_sound_(YouTube_BtBU0O3j_ZE).opus",
+  "license": "CC BY 3.0",
+  "artist": "aTOz (YouTube)",
+  "cyl": 16,
+  "low": {
+   "centroid": 373,
+   "t": 17.2
+  },
+  "high": {
+   "centroid": 1851,
+   "t": 96.2
+  }
+ },
+ "aston_db11": {
+  "title": "Aston Martin DB11 - engine and exhaust sound (YouTube w8H8cAKQeeU).opus",
+  "url": "https://commons.wikimedia.org/wiki/File:Aston_Martin_DB11_-_engine_and_exhaust_sound_(YouTube_w8H8cAKQeeU).opus",
+  "license": "CC BY 3.0",
+  "artist": "Automotive Shots (YouTube)",
+  "cyl": 12,
+  "low": {
+   "centroid": 1154,
+   "t": 18.2
+  },
+  "high": {
+   "centroid": 1315,
+   "t": 9.2
+  }
  }
 }
