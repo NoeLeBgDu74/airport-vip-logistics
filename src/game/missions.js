@@ -1,8 +1,8 @@
 // Gestion des contrats + script complet du contrat M001 (récupération → aéroport → inspection → soute → arrimage → départ)
 import * as THREE from 'three';
-import { L } from '../world/layout.js';
+import { L, SITES } from '../world/layout.js';
 import { PLANE_DIMS } from '../world/cargoPlane.js';
-import { MISSIONS, CLIENTS, PAINTS } from './missionsData.js';
+import { MISSIONS, CLIENTS, PAINTS, isUnlocked } from './missionsData.js';
 import { V } from './cinematics.js';
 import { fmtMoney, fmtTime } from '../ui/hud.js';
 
@@ -18,7 +18,9 @@ export class MissionManager {
     this.game.hud.setObjective('Consultez les contrats disponibles', 'Borne du siège NewGen ou tablette (Tab)'); this.game.hud.setTimer(null);
   }
   accept(id) {
-    const data = MISSIONS.find(m => m.id === id); if (!data?.playable || this.active) return;
+    const idx = MISSIONS.findIndex(m => m.id === id), data = MISSIONS[idx];
+    if (!data || this.active) return;
+    if (!isUnlocked(this.game.profile, idx)) return this.game.hud.notify('Contrat verrouillé', `Réussissez d’abord ${MISSIONS[idx - 1].id}.`, 'bad');
     this.active = new Mission001(this.game, data, this);
     this.game.hud.notify('Contrat accepté', `${data.id} · ${data.title}`);
     this.active.run();
@@ -38,7 +40,7 @@ export class MissionManager {
 class Mission001 {
   constructor(game, data, mgr) {
     this.game = game; this.data = data; this.mgr = mgr; this.id = data.id; this.aborted = false;
-    this.client = pick(CLIENTS); this.paint = pick(PAINTS);
+    this.client = pick(CLIENTS); this.paint = pick(PAINTS); this.site = SITES[data.site] || SITES.villa;
     this.dest = pick(['Dubaï (DXB)', 'Genève (GVA)', 'Tokyo (HND)', 'New York (JFK)', 'Monaco via Nice (NCE)']);
     this.timeT = null; this.apronSpeeding = 0; this.speedCool = 0; this.noLights = 0; this.rampImpact = 0;
   }
@@ -69,17 +71,19 @@ class Mission001 {
   async run() {
     const g = this.game, ms = this.data;
     try {
-      const car = this.car = await g.spawnMissionCar(this.paint.color);
+      const site = this.site;
+      if (ms.night && g.env.night < 0.6) { g.env.time = 22.5; g.hud.notify('Convoi de nuit', 'Il fait nuit : allumez vos phares (L).'); }
+      const car = this.car = await g.spawnMissionCar(this.paint.color, site.car);
       car.keysGiven = false;
-      g.client.show(this.client);
-      const clientPos = V(L.client.x, 0, L.client.z);
+      g.client.show(this.client, site.client);
+      const clientPos = V(site.client.x, 0, site.client.z);
       // 1. aller chez le client
-      this.obj('Rendez-vous à la Villa Azur', 'Le fourgon de service NewGen est garé devant le siège (F pour monter)', V(L.villa.x - 18, 0, L.villa.z));
+      this.obj(`Rendez-vous : ${site.name}`, 'Votre fourgon de service : F pour monter · G pour l’appeler', V(site.gps.x, 0, site.gps.z));
       await this.until(() => g.focusPos().distanceTo(clientPos) < 40);
-      if (g.current) g.parkAtVilla(); // le véhicule s'arrête et se gare devant le portail
+      if (g.current) g.parkAt(site.park); // le véhicule s'arrête et se gare sur le côté
       await g.cine.play(this.shotsVilla(car, clientPos));
       // 2. parler au client
-      this.obj('Parlez au client', `${this.client.name} vous attend devant la villa`, clientPos);
+      this.obj('Parlez au client', `${this.client.name} vous attend sur place (${site.name})`, clientPos);
       await this.interact(() => clientPos, `Parler à ${this.client.name}`, 2.8);
       g.client.lookAt(g.player.pos);
       await g.panels.dialog(`${this.client.name} · ${this.client.title}`, [
@@ -187,9 +191,20 @@ class Mission001 {
     g.company.income(reward, `${ms.id} · ${this.client.name} · ${car.name}`);
     g.company.expense(fuelCost, 'Carburant (fourgon + véhicule client)');
     const repDelta = g.company.rate(score);
-    const c = p.completed[ms.id] || { count: 0, bestStars: 0 }; c.count++; c.bestStars = Math.max(c.bestStars, Math.round(score * 2) / 2); p.completed[ms.id] = c;
+    // réussite : note ≥ 2,5 et exigences particulières respectées
+    const fails = [];
+    if (ms.zeroDamage && dmg > 0.5) fails.push(`dommages ${dmg.toFixed(1)} % (zéro dommage exigé)`);
+    if (ms.noSpeeding && this.apronSpeeding > 0) fails.push('excès de vitesse en zone cargo');
+    if (score < 2.5) fails.push('note inférieure à 2,5 / 5');
+    const success = fails.length === 0;
+    const idx = MISSIONS.findIndex(m => m.id === ms.id), next = MISSIONS[idx + 1];
+    const wasUnlocked = next ? isUnlocked(p, idx + 1) : true;
+    const c = p.completed[ms.id] || { count: 0, bestStars: 0, attempts: 0 }; c.attempts = (c.attempts || 0) + 1;
+    if (success) { c.count++; c.bestStars = Math.max(c.bestStars, Math.round(score * 2) / 2); }
+    p.completed[ms.id] = c;
+    const unlockedNow = success && next && !wasUnlocked;
     g.panels.results({
-      id: ms.id, client: this.client.name, vehicle: car.name, score, comment: comments, bonus, reward, fuelCost, repDelta,
+      id: ms.id, client: this.client.name, vehicle: car.name, score, comment: success ? comments : 'Contrat échoué : ' + fails.join(' · ') + '. Recommencez-le pour débloquer la suite.', bonus, reward, fuelCost, repDelta,
       criteria: [
         ['État du véhicule', cond, dmg < 0.5 ? 'Aucun dommage' : `Dommages ${dmg.toFixed(1)} %`],
         ['Respect des délais', time, `${fmtTime(this.deliverTime)} pour ${fmtTime(ms.timeLimit)} autorisées`],
@@ -199,15 +214,17 @@ class Mission001 {
     }).then(() => {
       g.resetMissionWorld(); this.mgr.idle(); g.save();
       g.hud.notify('Sauvegarde automatique', 'Progression enregistrée.');
+      if (unlockedNow) g.hud.notify('Nouveau contrat débloqué', `${next.id} · ${next.title}`, 'money');
+      else if (!success) g.hud.notify('Contrat échoué', 'Le contrat suivant reste verrouillé.', 'bad');
       g.hud.notify('Fourgon rapatrié', 'Le service de l’aéroport a ramené votre fourgon au siège.');
     });
   }
 
   // ---------- Cinématiques ----------
   shotsVilla(car, clientPos) {
-    const c = car.position.clone(), vx = L.villa.x, vz = L.villa.z;
+    const c = car.position.clone(), vx = this.site.cam.x, vz = this.site.cam.z;
     return [
-      { dur: 4.2, from: [V(vx - 90, 38, vz + 55), V(vx + 10, 2, vz)], to: [V(vx - 40, 16, vz + 26), V(vx + 5, 2, vz)], caption: 'VILLA AZUR', sub: 'CLIENT VIP', fov: 50 },
+      { dur: 4.2, from: [V(vx - 90, 38, vz + 55), V(vx + 10, 2, vz)], to: [V(vx - 40, 16, vz + 26), V(vx + 5, 2, vz)], caption: this.site.name.toUpperCase(), sub: 'CLIENT VIP', fov: 50 },
       { dur: 5.2, pos: t => { const a = 0.6 + t * 1.6; return V(c.x + Math.cos(a) * 5.6, 0.75 + t * 0.4, c.z + Math.sin(a) * 5.6); }, look: () => V(c.x, 0.55, c.z), fov: 40, dof: { track: true, aperture: 0.002 }, caption: car.name.toUpperCase(), sub: `${this.paint.name} · valeur déclarée ${fmtMoney(car.def.value)}${car.placeholder ? ' · modèle provisoire' : ''}` },
       { dur: 3.4, from: [V(clientPos.x - 3.2, 1.7, clientPos.z + 2.5), V(clientPos.x, 1.55, clientPos.z)], to: [V(clientPos.x - 2.4, 1.65, clientPos.z + 1.6), V(clientPos.x, 1.6, clientPos.z)], caption: this.client.name.toUpperCase(), sub: this.client.title.toUpperCase(), fov: 35, dof: { track: true, aperture: 0.003 } },
     ];

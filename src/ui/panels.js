@@ -1,11 +1,11 @@
 // Panneaux : tablette entreprise (tableau de bord, contrats, garage, employés, carte), pause, paramètres,
 // dialogues, fiches d'inspection, résultats de mission.
 import { fmtMoney, stars, fmtTime } from './hud.js';
-import { MISSIONS } from '../game/missionsData.js';
+import { MISSIONS, isUnlocked } from '../game/missionsData.js';
 import { CATALOG } from '../vehicles/catalog.js';
 import { LOGO_SVG } from '../core/textures.js';
 import { drawMap } from './map.js';
-import { L } from '../world/layout.js';
+import { L, SITES } from '../world/layout.js';
 
 const ov = () => document.getElementById('overlay');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -41,12 +41,12 @@ export class Panels {
         ${p.ledger.slice(0, 8).map(l => `<tr><td>${esc(l.label)}</td><td style="text-align:right;color:${l.amount >= 0 ? 'var(--good)' : 'var(--bad)'}">${fmtMoney(l.amount)}</td></tr>`).join('') || '<tr><td class="muted" colspan="2">Aucune opération pour l’instant.</td></tr>'}</table>
         ${p.ratings.length ? `<h3>Avis clients</h3><p class="muted">Moyenne : ${(p.ratings.reduce((a, b) => a + b, 0) / p.ratings.length).toFixed(1)} / 5 sur ${p.ratings.length} prestation(s).</p>` : ''}`;
     } else if (tab === 'contracts') {
-      body.innerHTML = MISSIONS.map(ms => {
-        const c = p.completed[ms.id], act = m.active?.id === ms.id;
-        return `<div class="contract ${ms.playable ? '' : 'locked'}"><div class="id">${ms.id}</div><div class="info"><b>${esc(ms.title)}</b>
-          ${ms.playable ? `<span class="tag blue">Disponible</span>` : `<span class="tag">Prochainement</span>`}${c ? `<span class="tag orange">Terminé ×${c.count} · ${stars(c.bestStars)}</span>` : ''}
-          <p>${esc(ms.brief)}</p>${ms.playable ? `<p class="muted">Départ : ${ms.from} · Arrivée : ${ms.to} · Délai : ${fmtTime(ms.timeLimit)} · Difficulté ${'◆'.repeat(ms.difficulty)}</p>` : `<p class="muted">${esc(ms.requirement)}</p>`}</div>
-          <div class="meta">Récompense<br><b>${fmtMoney(ms.reward)}</b><br>${ms.playable ? (act ? `<button class="btn" id="abandon">Abandonner</button>` : `<button class="btn primary" data-accept="${ms.id}" ${m.active ? 'disabled' : ''}>Accepter</button>`) : ''}</div></div>`;
+      body.innerHTML = MISSIONS.map((ms, i) => {
+        const c = p.completed[ms.id], act = m.active?.id === ms.id, open = isUnlocked(p, i), site = SITES[ms.site];
+        return `<div class="contract ${open ? '' : 'locked'}"><div class="id">${ms.id}</div><div class="info"><b>${esc(ms.title)}</b>
+          ${open ? `<span class="tag blue">Disponible</span>` : `<span class="tag">Verrouillé · réussissez ${MISSIONS[i - 1].id}</span>`}${c?.count ? `<span class="tag orange">Réussi ×${c.count} · ${stars(c.bestStars)}</span>` : c?.attempts ? `<span class="tag">Échoué ×${c.attempts}</span>` : ''}
+          <p>${esc(ms.brief)}</p><p class="muted">Départ : ${esc(site.name)} · Arrivée : avion cargo · Délai : ${fmtTime(ms.timeLimit)} · Difficulté ${'◆'.repeat(ms.difficulty)}${ms.zeroDamage ? ' · zéro dommage' : ''}${ms.night ? ' · de nuit' : ''}</p></div>
+          <div class="meta">Récompense<br><b>${fmtMoney(ms.reward)}</b><br>${open ? (act ? `<button class="btn" id="abandon">Abandonner</button>` : `<button class="btn primary" data-accept="${ms.id}" ${m.active ? 'disabled' : ''}>Accepter</button>`) : ''}</div></div>`;
       }).join('');
       body.querySelectorAll('[data-accept]').forEach(b => b.onclick = () => { this.close(); m.accept(b.dataset.accept); });
       const ab = document.getElementById('abandon'); if (ab) ab.onclick = () => { this.close(); m.abandon(); };
@@ -66,7 +66,7 @@ export class Panels {
       const plane = this.game.plane.group;
       drawMap(g, { w: 980, h: 540, cx: 20, cz: -60, scale: 0.42, labels: true, plane: { x: plane.position.x, z: plane.position.z, yaw: plane.rotation.y }, route: this.game.hud.route,
         player: { x: me.x, z: me.z, yaw: this.game.current ? this.game.current.yaw() : this.game.rig.yaw + Math.PI },
-        markers: [{ x: L.kiosk.x, z: L.kiosk.z, color: '#2f86ff', label: 'Siège NewGen' }, { x: L.villa.x, z: L.villa.z, color: '#3ddc97', label: 'Villa Azur' }, { x: L.dealer.x, z: L.dealer.z, color: '#8d97a5', label: 'Prestige Motors' }, { x: L.reception.x, z: L.reception.z, color: '#ff7a1a', label: 'Réception VIP' }, ...(t ? [{ x: t.x, z: t.z, color: '#ff7a1a', r: 9, label: 'Objectif' }] : [])] });
+        markers: [{ x: L.kiosk.x, z: L.kiosk.z, color: '#2f86ff', label: 'Siège NewGen' }, { x: L.villa.x, z: L.villa.z, color: '#3ddc97', label: 'Villa Azur' }, { x: L.dealer.x, z: L.dealer.z, color: '#8d97a5', label: 'Prestige Motors' }, { x: SITES.pins.cam.x, z: SITES.pins.cam.z, color: '#8d97a5', label: 'Résidence des Pins' }, { x: L.reception.x, z: L.reception.z, color: '#ff7a1a', label: 'Réception VIP' }, ...(t ? [{ x: t.x, z: t.z, color: '#ff7a1a', r: 9, label: 'Objectif' }] : [])] });
     }
   }
 

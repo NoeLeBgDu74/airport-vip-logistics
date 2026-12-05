@@ -1,7 +1,7 @@
 // Chef d'orchestre : chargement du monde, états (menu / jeu / cinématique / pause), boucle, véhicules,
 // interactions, sauvegarde, cinématiques globales (arrivée, départ de l'avion).
 import * as THREE from 'three';
-import { Physics } from '../core/physics.js';
+import { Physics, R as _R } from '../core/physics.js';
 import { loadHDR, exists } from '../core/assets.js';
 import { setAniso } from '../core/textures.js';
 import { writeSlot, writeSettings } from '../core/save.js';
@@ -22,7 +22,7 @@ import { HUD } from '../ui/hud.js';
 import { Panels } from '../ui/panels.js';
 import { Menu } from '../ui/menu.js';
 
-const KEYS_FOOT = '<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd>Se déplacer<kbd>Maj</kbd>Courir<kbd>E</kbd>Interagir<kbd>F</kbd>Véhicule<kbd>V</kbd>Vue<kbd>Tab</kbd>Tablette<kbd>Échap</kbd>Pause';
+const KEYS_FOOT = '<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd>Se déplacer<kbd>Maj</kbd>Courir<kbd>E</kbd>Interagir<kbd>F</kbd>Véhicule<kbd>G</kbd>Appeler le fourgon<kbd>V</kbd>Vue<kbd>Tab</kbd>Tablette<kbd>Échap</kbd>Pause';
 const KEYS_CAR = '<kbd>Z</kbd>Accélérer<kbd>S</kbd>Freiner / arrière<kbd>Q</kbd><kbd>D</kbd>Diriger<kbd>Espace</kbd>Frein à main<kbd>L</kbd>Phares<kbd>V</kbd>Vue<kbd>R</kbd>Redresser<kbd>F</kbd>Sortir';
 
 class ClientNPC {
@@ -32,7 +32,7 @@ class ClientNPC {
     Object.assign(this, c); this.root.visible = false; this.game.scene.add(this.root);
     this.actions.idle.play(); this.cur = this.actions.idle;
   }
-  show(info) { this.info = info; this.root.position.set(L.client.x, 0, L.client.z); this.root.rotation.y = -Math.PI / 2 - 0.5; this.root.visible = true; }
+  show(info, pos = L.client) { this.info = info; this.root.position.set(pos.x, 0, pos.z); this.root.rotation.y = -Math.PI / 2 - 0.5; this.root.visible = true; }
   hide() { this.root.visible = false; }
   lookAt(p) { this.root.rotation.y = Math.atan2(p.x - this.root.position.x, p.z - this.root.position.z); }
   agree() {
@@ -182,11 +182,11 @@ export class Game {
 
   // ---------- Véhicules ----------
   drivables() { return [this.van, this.missionCar].filter(Boolean); }
-  async spawnMissionCar(paint) {
+  async spawnMissionCar(paint, at = L.villaCar) {
     if (this.missionCar) { this.missionCar.dispose(); this.missionCar = null; }
     // Lamborghini si son modèle GLB a été fourni, sinon la Ferrari 458 Spider (modèle réel disponible)
     const id = (await exists('assets/models/cars/lamborghini_huracan.glb')) ? 'lamborghini_huracan' : 'ferrari_458';
-    const car = await Vehicle.create(this, id, { x: L.villaCar.x, z: L.villaCar.z, yaw: L.villaCar.yaw, paint });
+    const car = await Vehicle.create(this, id, { x: at.x, z: at.z, yaw: at.yaw, paint });
     car.sound = this.audio.createEngine(car.def.sound);
     car.onImpact = (v, mag, dmg) => { this.audio.impact(mag / 3.6); if (this.current === v && dmg > 1) this.hud.notify('Choc', `${v.name} endommagée (−${dmg.toFixed(1)} %)`, 'bad'); };
     this.van.onImpact = (v, mag) => this.audio.impact(mag / 3.6);
@@ -203,10 +203,30 @@ export class Game {
     this.van.fuel = this.van.def.fuel;
   }
   // Arrivée chez le client : on stoppe net le véhicule conduit et on le gare hors du portail
-  parkAtVilla() {
+  parkAt(p) {
     const v = this.current; if (!v) return;
-    v.teleport(L.villa.x - 36, 0, L.villa.z + 9, Math.PI / 2);
+    v.teleport(p.x, 0, p.z, p.yaw);
     v.input = { throttle: 0, brake: 0, steer: 0, handbrake: true };
+  }
+  // Appel du fourgon de service : il est amené à côté du joueur, sur un emplacement libre
+  callVan() {
+    const van = this.van, p = this.player.pos;
+    if (this.current) return;
+    if (p.y > 1.2) return this.hud.notify('Impossible ici', 'Descendez au niveau du sol pour appeler le fourgon.', 'bad');
+    if (van.position.distanceTo(p) < 12) return this.hud.notify('Fourgon déjà là', 'Il est juste à côté de vous : F pour monter.');
+    const f = this.player.facing, fw = V(Math.sin(f), 0, Math.cos(f)), rt = V(Math.cos(f), 0, -Math.sin(f));
+    const R = _R, w = this.phys.world;
+    const shape = new R.Cuboid(1.25, 1.2, 3.2);
+    for (const [a, b] of [[4.5, 0], [-4.5, 0], [0, 7], [0, -7], [7, 4], [-7, 4], [9, 0], [-9, 0]]) {
+      const c = p.clone().addScaledVector(rt, a).addScaledVector(fw, b);
+      const yaw = f, q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw);
+      let blocked = false;
+      w.intersectionsWithShape({ x: c.x, y: 1.45, z: c.z }, q, shape, col => { const body = col.parent(); if (body && body.handle === van.body?.handle) return true; blocked = true; return false; });
+      if (blocked) continue;
+      van.teleport(c.x, 0, c.z, yaw); van.input = { throttle: 0, brake: 0, steer: 0, handbrake: true };
+      this.audio.confirm(); return this.hud.notify('Fourgon appelé', 'Votre fourgon de service est garé à côté de vous.');
+    }
+    this.hud.notify('Pas de place', 'Aucun emplacement libre ici : avancez dans un endroit dégagé.', 'bad');
   }
   enterVehicle(v) {
     if (v.locked) return this.hud.notify('Véhicule arrimé', 'La voiture est sanglée dans la soute.');
@@ -287,6 +307,7 @@ export class Game {
     if (inp.hit('Escape')) { if (p.open && p.open !== 'dialog') { p.close(); } else if (!p.open) { this.input.unlock(); p.pause(); } return; }
     if (p.open) return;
     if (inp.hit('KeyV')) this.rig.toggleView(!!this.current);
+    if (inp.hit('KeyG') && !this.current) this.callVan();
     if (inp.hit('KeyF')) { if (this.current) this.exitVehicle(); else { const v = this.nearestVehicle(); if (v) this.enterVehicle(v); } }
     if (this.current) {
       if (inp.hit('KeyL')) { this.current.setLights(!this.current.lights); this.audio.click(); }

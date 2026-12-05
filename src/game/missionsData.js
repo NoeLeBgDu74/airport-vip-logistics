@@ -1,17 +1,20 @@
-// Catalogue des contrats. `playable` = entièrement implémenté dans cette version.
+// Catalogue des contrats : chacun se débloque quand le précédent est réussi.
 export const MISSIONS = [
-  {
-    id: 'M001', title: 'Récupération VIP — Villa Azur', playable: true,
-    brief: 'Un collectionneur expédie sa supercar à l’étranger. Récupérez-la à la Villa Azur, ramenez-la à l’aéroport, inspectez-la puis chargez-la et arrimez-la dans l’avion cargo.',
-    vehicle: 'supercar', from: 'Villa Azur', to: 'Avion cargo — poste 1', reward: 14500, difficulty: 1, timeLimit: 420,
-    criteria: ['État du véhicule', 'Respect des délais', 'Qualité du transport', 'Professionnalisme'],
-  },
-  { id: 'M002', title: 'Rolls-Royce depuis la concession', playable: false, brief: 'Transporter une Rolls-Royce Phantom depuis Prestige Motors.', reward: 18000, difficulty: 2, requirement: 'Prochaine version — réputation ★★★½' },
-  { id: 'M003', title: 'Trois BMW, trois clients', playable: false, brief: 'Collecter trois BMW chez différents clients.', reward: 26000, difficulty: 3, requirement: 'Prochaine version — camion transporteur 2 places' },
-  { id: 'M004', title: 'Cinq supercars pour le 747', playable: false, brief: 'Charger cinq supercars dans un Boeing 747 cargo.', reward: 60000, difficulty: 4, requirement: 'Prochaine version — agents de chargement' },
-  { id: 'M005', title: 'Livraison sans une rayure', playable: false, brief: 'Livrer une voiture rare sans aucun dommage.', reward: 40000, difficulty: 4, requirement: 'Prochaine version — réputation ★★★★' },
-  { id: 'M006', title: 'Collection privée', playable: false, brief: 'Organiser le transport d’une collection automobile complète.', reward: 120000, difficulty: 5, requirement: 'Prochaine version — transporteur fermé VIP' },
+  { id: 'M001', title: 'Récupération VIP — Villa Azur', site: 'villa', reward: 14500, difficulty: 1, timeLimit: 420,
+    brief: 'Un collectionneur expédie sa supercar à l’étranger. Récupérez-la à la Villa Azur, ramenez-la à l’aéroport, inspectez-la puis chargez-la et arrimez-la dans l’avion cargo.' },
+  { id: 'M002', title: 'Supercar neuve — Prestige Motors', site: 'dealer', reward: 18000, difficulty: 2, timeLimit: 390,
+    brief: 'La concession Prestige Motors exporte une voiture neuve, zéro kilomètre. Allez la chercher devant le showroom, à l’ouest de la ville.' },
+  { id: 'M003', title: 'Livraison express — Résidence des Pins', site: 'pins', reward: 22000, difficulty: 3, timeLimit: 270,
+    brief: 'Le vol cargo part plus tôt que prévu : vous avez 4 min 30 entre la remise des clés et la zone de réception.' },
+  { id: 'M004', title: 'Convoi de nuit — Villa Azur', site: 'villa', reward: 26000, difficulty: 3, timeLimit: 400, night: true,
+    brief: 'Prise en charge de nuit. Phares obligatoires pendant tout le trajet : rouler sans feux est sanctionné.' },
+  { id: 'M005', title: 'Livraison sans une rayure', site: 'dealer', reward: 40000, difficulty: 4, timeLimit: 420, zeroDamage: true,
+    brief: 'Pièce unique de la concession. Le moindre dommage (plus de 0,5 %) fait échouer le contrat.' },
+  { id: 'M006', title: 'Le client le plus exigeant', site: 'pins', reward: 60000, difficulty: 5, timeLimit: 300, zeroDamage: true, noSpeeding: true,
+    brief: 'Zéro dommage, aucun excès de vitesse en zone cargo et 5 minutes maximum. Réussir ce contrat fait de vous la référence du secteur.' },
 ];
+// Un contrat est débloqué quand le précédent a été RÉUSSI (note ≥ 2,5 / 5 et exigences respectées)
+export function isUnlocked(profile, idx) { return idx === 0 || !!profile?.completed?.[MISSIONS[idx - 1].id]?.count; }
 
 // Variantes pour rendre le contrat M001 rejouable
 export const CLIENTS = [

@@ -19,6 +19,16 @@ export const L = {
   dealer: { x: -345, z: 300 },
 };
 
+// Lieux de prise en charge des contrats : voiture du client, client, point GPS, place où se gare le véhicule de service
+export const SITES = {
+  villa: { name: 'Villa Azur', car: { x: 327, z: 300, yaw: -Math.PI / 2 }, client: { x: 324, z: 304.5 }, gps: { x: 317, z: 300 }, park: { x: 299, z: 309, yaw: Math.PI / 2 },
+    cam: { x: 335, z: 300 }, kind: 'villa' },
+  dealer: { name: 'Prestige Motors', car: { x: -323, z: 296, yaw: Math.PI / 2 }, client: { x: -322, z: 303 }, gps: { x: -318, z: 300 }, park: { x: -296, z: 309, yaw: -Math.PI / 2 },
+    cam: { x: -340, z: 300 }, kind: 'concession' },
+  pins: { name: 'Résidence des Pins', car: { x: 190, z: 281, yaw: Math.PI / 2 }, client: { x: 184, z: 284 }, gps: { x: 190, z: 300 }, park: { x: 160, z: 309, yaw: Math.PI / 2 },
+    cam: { x: 190, z: 262 }, kind: 'résidence' },
+};
+
 // Graphe routier pour le GPS (nœuds + arêtes)
 export const ROAD_NODES = {
   apron: [0, -112], hqj: [0, -45], hq: [-32, -45], gate: [0, -20],
