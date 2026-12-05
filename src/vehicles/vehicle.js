@@ -311,6 +311,8 @@ export class Vehicle {
       w.rot += (this.speed / w.r) * dt * (this.handbrake && !w.front && Math.abs(this.speed) > 1 ? 0 : 1);
       w.pivot.rotation.set(w.rot, w.front ? this.steer : 0, 0, 'YXZ');
     });
+    if (this.steerWheel === undefined) this.steerWheel = this.visual.getObjectByName('steering') || null;
+    if (this.steerWheel) this.steerWheel.rotation.z = -this.steer * 7; // le volant tourne avec les roues
     const night = this.game.env?.night || 0;
     if (this.tailMat) this.tailMat.emissiveIntensity = this.brakeLamp ? 4 : (this.lights ? 1.2 : 0.25);
     if (this.headMat) this.headMat.emissiveIntensity = this.lights ? 6 : 0.15;
