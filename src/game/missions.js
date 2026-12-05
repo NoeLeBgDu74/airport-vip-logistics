@@ -170,6 +170,41 @@ class Mission001 {
       // 11. départ
       this.obj('', '', null);
       await g.departure(this.dest);
+      // 12. vol + atterrissage à destination
+      await g.arrival(this.dest);
+      g.hud.notify('Arrivée à ' + this.dest, 'Déchargez la voiture et remettez-la au destinataire.');
+      // 13. ouvrir la soute
+      this.obj('Ouvrez la soute', 'Panneau de commande jaune, à droite du nez de l’avion', () => plane.panelWorld());
+      await this.interact(() => plane.panelWorld(), 'Ouvrir la soute (porte avant + rampe)', 2.4);
+      const op2 = plane.operate(true, g.audio);
+      const sk3 = await g.cine.play(this.shotsOpen(plane), { onSkip: () => { plane.doorT = plane.rampT = 1; } });
+      if (!sk3) await op2; else { plane.anim?.res?.(); plane.anim = null; plane.applyDoor(); plane.applyRamp(); plane.panelScreen.emissive.set(0x3ddc97); }
+      // 14. retirer les sangles
+      this.obj('Retirez les sangles', 'Montez dans la soute, près de la voiture', () => car.position);
+      await this.interact(() => car.position, 'Retirer les 4 sangles', 3.3);
+      g.audio.strap(); plane.showStraps(null); car.unlock();
+      // 15. descendre la rampe et rejoindre le parking Arrivées VIP
+      const ar = L.arrivals, inAr = () => Math.abs(car.position.x - ar.x) < ar.w / 2 && Math.abs(car.position.z - ar.z) < ar.l / 2;
+      const imp1 = car.stats.impacts;
+      await this.until(() => {
+        const inside = inAr();
+        if (g.current === car) this.obj(inside ? 'Arrêtez-vous et sortez du véhicule' : 'Descendez la rampe et garez-vous au parking Arrivées VIP', inside ? 'Coupez le moteur (F)' : 'Marquage bleu devant l’avion · 10 km/h sur la rampe', V(ar.x, 0, ar.z));
+        else this.obj(inside ? 'Remettez la voiture au destinataire' : 'Montez dans la ' + car.name, inside ? '' : 'F pour monter à bord', () => car.position);
+        return inside && g.current !== car && car.kmh < 2;
+      });
+      this.rampImpact += car.stats.impacts - imp1;
+      // 16. remise au destinataire
+      const rcpt = { ...pick(CLIENTS.filter(c => c !== this.client)) };
+      g.client.show(rcpt, L.arrivalsClient);
+      this.obj(`Remettez les clés à ${rcpt.name}`, 'Destinataire du véhicule, devant le parking', () => V(L.arrivalsClient.x, 1.6, L.arrivalsClient.z));
+      await this.interact(() => V(L.arrivalsClient.x, 1, L.arrivalsClient.z), `Remettre la ${car.name} à ${rcpt.name}`, 2.8);
+      const dmg2 = car.damage - this.startDamage;
+      await g.panels.inspection(`Remise des clés — ${this.dest}`, [
+        ['Destinataire', rcpt.name, true], ['Carrosserie', dmg2 < 0.5 ? 'Aucun dommage' : `Dommages ${dmg2.toFixed(1)} %`, dmg2 < 0.5],
+        ['Déchargement', this.rampImpact ? `${this.rampImpact} choc(s) sur la rampe` : 'Sans incident', !this.rampImpact],
+        ['Carburant', Math.round(car.fuel / car.def.fuel * 100) + ' %', true], ['Procès-verbal', 'Signé par le destinataire', true],
+      ], 'Remettre les clés');
+      g.client.agree?.(); g.audio.confirm();
       this.finish();
     } catch (e) { if (e !== ABORT) console.error(e); }
   }

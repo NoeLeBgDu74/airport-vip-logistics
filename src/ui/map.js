@@ -34,6 +34,7 @@ export function drawMap(g, o) {
   g.fillStyle = '#222c37'; g.fillRect(L.apron.x0, L.apron.z0, L.apron.x1 - L.apron.x0, L.apron.z1 - L.apron.z0);
   g.fillStyle = '#2f3b48'; g.fillRect(-206, -102, 112, 34); g.fillRect(L.hq.x - L.hq.w / 2, L.hq.z - L.hq.d / 2, L.hq.w, L.hq.d);
   g.fillStyle = '#1c2a22'; g.fillRect(L.villa.x - 20, L.villa.z - 32, 80, 64);
+  g.fillStyle = 'rgba(47,134,255,.55)'; g.fillRect(L.arrivals.x - L.arrivals.w / 2, L.arrivals.z - L.arrivals.l / 2, L.arrivals.w, L.arrivals.l);
   g.fillStyle = 'rgba(255,122,26,.55)'; g.fillRect(L.reception.x - L.reception.w / 2, L.reception.z - L.reception.l / 2, L.reception.w, L.reception.l);
   // routes
   g.strokeStyle = '#3d4a58'; g.lineCap = 'round';

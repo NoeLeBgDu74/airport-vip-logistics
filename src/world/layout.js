@@ -10,6 +10,8 @@ export const L = {
   spawn: { x: -35.4, z: -40.2, yaw: -Math.PI / 2 }, // juste à côté de la portière du fourgon
   van: { x: -38, z: -42, yaw: 0 },
   reception: { x: -25, z: -128, w: 7, l: 11 }, // zone de réception / déchargement
+  arrivals: { x: 30, z: -122, w: 7, l: 11 },   // parking « Arrivées VIP » (remise au client destinataire)
+  arrivalsClient: { x: 35.5, z: -119 },
   gate: { x: 0, z: -20 },
   fence: { x0: -980, x1: 980, z0: -590, z1: -20 },
   roundabout: { x: 0, z: 300, r: 22 },

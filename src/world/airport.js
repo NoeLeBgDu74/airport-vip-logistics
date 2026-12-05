@@ -60,6 +60,13 @@ export function buildAirport(ctx) {
     const m = new THREE.MeshStandardMaterial({ map: T.textTexture('RÉCEPTION VIP', { w: 1024, h: 160, color: '#ff7a1a', font: '700 110px Bahnschrift, sans-serif' }), transparent: true, polygonOffset: true, polygonOffsetFactor: -4 });
     const p = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.25).rotateX(-Math.PI / 2), m); p.position.set(rc.x, 0.033, rc.z + rc.l / 2 + 1.3); root.add(p);
   }
+  // parking « Arrivées VIP » (bleu) : remise du véhicule au client destinataire
+  {
+    const ar = L.arrivals, blue = mat(0x2f86ff, 0.5, 0, { polygonOffset: true, polygonOffsetFactor: -4 });
+    for (const [w, d, x, z] of [[ar.w, 0.35, 0, -ar.l / 2], [ar.w, 0.35, 0, ar.l / 2], [0.35, ar.l, -ar.w / 2, 0], [0.35, ar.l, ar.w / 2, 0]]) B.add(plane(w, d, ar.x + x, ar.z + z, 0.03), blue);
+    const m = new THREE.MeshStandardMaterial({ map: T.textTexture('ARRIVÉES VIP', { w: 1024, h: 160, color: '#2f86ff', font: '700 110px Bahnschrift, sans-serif' }), transparent: true, polygonOffset: true, polygonOffsetFactor: -4 });
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.25).rotateX(-Math.PI / 2), m); p.position.set(ar.x, 0.033, ar.z + ar.l / 2 + 1.3); root.add(p);
+  }
   // voie de service + parking du siège
   const svcM = T.asphalt(4, 4); env.addWet(svcM);
   B.add(plane(46, 34, -32, -40, 0.014), svcM);

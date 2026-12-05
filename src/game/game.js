@@ -372,4 +372,31 @@ export class Game {
     ]);
     jet?.stop();
   }
+  // Vol puis atterrissage à destination. Le décor d'arrivée est le même aéroport (pas de 2e carte) :
+  // l'avion se pose, roule et s'immobilise au poste de stationnement, nez vers le parking « Arrivées VIP ».
+  async arrival(dest) {
+    const p = this.plane, rz = L.runway.z, tz = L.taxiway.z, jet = this.audio.createJet();
+    const f = { v: 0, x: 0, y: 0, pitch: 0 };
+    const pose = (x, y, z, yaw, pitch = 0) => { p.setPose(x, y, z, yaw, pitch, true); p.group.updateMatrixWorld(true); };
+    const P = (x, y, z) => () => p.worldPoint(x, y, z);
+    const city = dest.replace(/\s*\(.*\)/, '').toUpperCase();
+    await this.cine.play([
+      { dur: 5, linear: true, pos: P(-60, 18, 90), look: P(0, 4, -20), fov: 40, caption: 'EN VOL', sub: `CROISIÈRE · DESTINATION ${city}`,
+        onStart: () => { p.gear.visible = false; p.engineSpin = 40; jet?.set(0.5, 0.8); }, onUpdate: k => pose(-200 + 300 * k, 420, rz + 600, Math.PI / 2, 0) },
+      { dur: 10, linear: true, pos: () => V(-260, 3, rz + 55), look: P(0, 4, -20), fov: [30, 42], caption: 'ATTERRISSAGE', sub: city,
+        onStart: () => { Object.assign(f, { v: 75, x: -1250, y: 62, pitch: 0.06 }); p.gear.visible = true; jet?.set(0.45, 0.6); },
+        onUpdate: (k, dt) => {
+          if (f.y > 0) { f.y = Math.max(0, f.y - f.v * 0.055 * dt); f.x += f.v * dt; f.pitch = f.y > 4 ? 0.06 : f.y / 4 * 0.06; if (f.y === 0) jet?.set(0.9, 0.7); } // inverseurs de poussée au toucher
+          else { f.v = Math.max(14, f.v - 6 * dt); f.x += f.v * dt; f.pitch = 0; }
+          pose(f.x, f.y, rz, Math.PI / 2, -f.pitch);
+        } },
+      { dur: 7, linear: true, pos: P(30, 5, 10), look: P(0, 4, -22), fov: 46, caption: 'ROULAGE', sub: 'VERS LE POSTE CARGO',
+        onStart: () => { p.engineSpin = 16; jet?.set(0.3, 0.35); }, onUpdate: k => pose(220 - 120 * k, 0, tz, -Math.PI / 2) },
+      { dur: 6, linear: true, pos: () => V(L.stand.x + 24, 2.2, L.stand.z + 26), look: P(0, 5, -18), fov: 40, caption: `BIENVENUE À ${city}`, sub: 'AVION AU POSTE · DÉCHARGEMENT',
+        onStart: () => { p.engineSpin = 6; jet?.set(0.12, 0.15); }, onUpdate: k => pose(L.stand.x, 0, L.stand.z - 30 * (1 - k), 0) },
+    ]);
+    jet?.stop(); p.engineSpin = 0;
+    p.setPose(L.stand.x, 0, L.stand.z, 0); p.gear.visible = true; p.group.updateMatrixWorld(true); // à l'arrêt : corps fixe (le personnage peut marcher dans la soute)
+    const d = p.panelWorld(); this.player.setPosition(d.x + 3, 0.3, d.z + 2, 0);
+  }
 }
