@@ -11,6 +11,19 @@ import { loadGLB } from '../core/assets.js';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const _q = new THREE.Quaternion(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3(), _r = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
+// Les GLB compressés stockent positions/normales en entiers (Int16/Int8 normalisés) : recalculer les normales
+// dans ces formats les met à zéro → pixels NaN que le bloom étale sur tout l'écran (écran noir au crash).
+// Avant toute déformation, on convertit donc la géométrie en Float32 (une seule fois).
+function dequantize(geo) {
+  if (geo.userData.dq) return; geo.userData.dq = true;
+  for (const k of ['position', 'normal']) {
+    const a = geo.attributes[k]; if (!a || a.array instanceof Float32Array) continue;
+    const f = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent(i, c);
+    geo.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize));
+  }
+  if (!geo.attributes.normal) geo.computeVertexNormals();
+}
 
 export class Vehicle {
   static async create(game, id, opts = {}) {
@@ -177,6 +190,7 @@ export class Vehicle {
     this.body.setTranslation({ x, y: y + this.bodyY + 0.05, z }, true); this.body.setRotation(q, true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this.readPose(); this.prevPos.copy(this.curPos); this.prevQuat.copy(this.curQuat); this.lastV.set(0, 0, 0); this.noImpactT = 1;
+    this.trailer?.placeBehind(); // la remorque attelée suit
   }
 
   // Verrouille le véhicule sur un support (soute d'avion) : il suit exactement ses mouvements
@@ -307,6 +321,7 @@ export class Vehicle {
       const s = new THREE.Vector3().setFromMatrixScale(o.matrixWorld);
       const push = pushW.clone().transformDirection(inv).multiplyScalar(amt / Math.max(1e-4, s.x));
       const radL = rad / s.x;
+      dequantize(o.geometry);
       const pos = o.geometry.attributes.position; let ch = false;
       for (let i = 0; i < pos.count; i++) {
         const dx = pos.getX(i) - hit.x, dy = pos.getY(i) - hit.y, dz = pos.getZ(i) - hit.z, d2 = dx * dx + dy * dy * 0.6 + dz * dz;
