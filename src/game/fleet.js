@@ -24,6 +24,24 @@ export const FLEET = {
     desc: 'Convoyage express de supercars entre continents, clientèle VIP.' },
 };
 
+// Véhicules personnels : on les conduit soi-même pour les contrats (garés au parking du siège)
+export const PERSONAL = {
+  truck_plateau: { name: 'Dépanneuse plateau LCT 3000', icon: '🚚', price: 48000, rep: 0,
+    desc: 'Plateau basculant + treuil : la voiture est hissée sans rampes, idéal pour les voitures très basses. Plus lourde et plus lente que le fourgon.' },
+};
+export function buyPersonal(company, id) {
+  const p = company.p, P = PERSONAL[id]; if (!P) return 'Inconnu.';
+  p.owned ??= [];
+  if (p.owned.includes(id)) return 'Vous possédez déjà ce véhicule.';
+  if (p.reputation < P.rep) return `Réputation insuffisante : ${P.rep.toFixed(1)} ★ requises.`;
+  if (p.money < P.price) return 'Trésorerie insuffisante.';
+  company.expense(P.price, `Achat : ${P.name}`); p.owned.push(id); return null;
+}
+export function sellPersonal(company, id) {
+  const p = company.p, i = (p.owned || []).indexOf(id); if (i < 0) return;
+  p.owned.splice(i, 1); company.income(Math.round(PERSONAL[id].price * 0.6), `Revente : ${PERSONAL[id].name}`);
+}
+
 const FIRST = ['Lucas', 'Emma', 'Hugo', 'Léa', 'Nathan', 'Chloé', 'Yanis', 'Inès', 'Karim', 'Sofia', 'Malik', 'Camille', 'Théo', 'Jade', 'Rayan', 'Manon', 'Adam', 'Sarah', 'Noah', 'Lina'];
 const LAST = ['Martin', 'Bernard', 'Dubois', 'Moreau', 'Laurent', 'Garcia', 'Roux', 'Fournier', 'Mercier', 'Bonnet', 'Lambert', 'Diallo', 'Benali', 'Rossi', 'Nguyen', 'Petit'];
 const pick = a => a[(Math.random() * a.length) | 0];

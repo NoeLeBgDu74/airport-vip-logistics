@@ -32,6 +32,8 @@ export class Vehicle {
     await v.buildVisual();
     if (opts.static) v.buildStatic(opts); else v.buildPhysics(opts);
     if (v.def.bed && !opts.static) { // dépanneuse : plateau basculant + collision du plateau
+      const cb = v.def.cutBox; if (cb) cutBox(v.mesh, cb.re, cb.zMax, cb.yMin, new Set((v.wheels || []).map(w => w.pivot).filter(Boolean)));
+      if (v.def.paintMetal != null) v.mesh.traverse(o => { if (o.isMesh && o.material?.userData?.isPaint) { o.material.metalness = v.def.paintMetal; o.material.roughness = 0.45; o.material.clearcoat = 0.4; } });
       const b = v.def.bed, fb = buildFlatbed(v, b); v.carrier = fb.carrier; v.bedApply = fb.apply;
       fb.carrier.o.deckY = b.top + v.visual.position.y;
       v.colliders.push(game.phys.world.createCollider(R.ColliderDesc.cuboid(b.w / 2, 0.1, (b.z0 - b.z1) / 2).setTranslation(0, fb.carrier.o.deckY - 0.1, (b.z0 + b.z1) / 2).setMass(400).setFriction(0.5), v.body));
@@ -67,7 +69,7 @@ export class Vehicle {
       // modèle réel préparé automatiquement (échelle, orientation, roues découpées, volant)
       const g = await loadGLB(def.file);
       const p = prepareModel(g.scene.clone(true), def);
-      if (def.cutBox) cutBox(p.root, def.cutBox.re, def.cutBox.zMax); // camion caisse → châssis nu (dépanneuse)
+      // (découpe de caisse : faite dans create(), une fois le modèle préparé); // camion caisse → châssis nu (dépanneuse)
       visual.add(p.root);
       if (def.cab === 'van') { // modèle sans habitacle : poste de conduite détaillé (volant animé)
         const cab = buildCab(def, def.cabHalf || 1.0, new THREE.MeshStandardMaterial({ color: 0x0a0b0d, roughness: 0.6 }), true); p.root.add(cab);

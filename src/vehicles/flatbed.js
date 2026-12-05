@@ -5,18 +5,22 @@ import * as THREE from 'three';
 import { Carrier } from './carrier.js';
 
 // supprime de chaque maillage visé les triangles entièrement situés derrière zMax (repère racine du modèle)
-export function cutBox(root, re, zMax) {
+export function cutBox(root, re, zMax, yMin = -1e9, skip = new Set()) {
   root.updateMatrixWorld(true);
   const v = new THREE.Vector3(), inv = new THREE.Matrix4();
   root.traverse(o => {
     if (!o.isMesh || !re.test(o.name)) return;
+    for (let q = o; q; q = q.parent) if (skip.has(q)) return; // pièces de roue
     const g = o.geometry, pos = g.attributes.position;
     inv.copy(root.matrixWorld).invert().multiply(o.matrixWorld);
     const idx = g.index ? g.index.array : Array.from({ length: pos.count }, (_, i) => i), keep = [];
-    const zOf = i => v.fromBufferAttribute(pos, i).applyMatrix4(inv).z;
+    // triangle retiré si son centre est derrière zMax, qu'il est au-dessus de yMin et qu'il ne déborde pas
+    // beaucoup vers l'avant (grands panneaux de caisse qui touchent la cabine)
+    const P = i => v.fromBufferAttribute(pos, i).applyMatrix4(inv).clone();
     for (let t = 0; t < idx.length; t += 3) {
-      const a = idx[t], b = idx[t + 1], c = idx[t + 2];
-      if (zOf(a) < zMax && zOf(b) < zMax && zOf(c) < zMax) continue;
+      const a = P(idx[t]), b = P(idx[t + 1]), c = P(idx[t + 2]);
+      const cz = (a.z + b.z + c.z) / 3, mz = Math.max(a.z, b.z, c.z), my = Math.min(a.y, b.y, c.y);
+      if (cz < zMax && mz < zMax + 0.35 && my > yMin) continue;
       keep.push(a, b, c);
     }
     const ng = g.clone(); ng.setIndex(keep); o.geometry = ng;

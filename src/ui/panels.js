@@ -1,7 +1,7 @@
 // Panneaux : tablette entreprise (tableau de bord, contrats, garage, employés, carte), pause, paramètres,
 // dialogues, fiches d'inspection, résultats de mission.
 import { fmtMoney, stars, fmtTime } from './hud.js';
-import { FLEET, ROLES, crewStatus, hire, fire, buy, sell } from '../game/fleet.js';
+import { FLEET, ROLES, PERSONAL, crewStatus, hire, fire, buy, sell, buyPersonal, sellPersonal } from '../game/fleet.js';
 import { MISSIONS, isUnlocked } from '../game/missionsData.js';
 import { CATALOG } from '../vehicles/catalog.js';
 import { LOGO_SVG } from '../core/textures.js';
@@ -66,10 +66,18 @@ export class Panels {
         ${lock ? `<span class="tag">Réputation ${F.rep.toFixed(1)} ★ requise</span>` : ''}<p>${esc(F.desc)}</p>
         <p class="muted">${F.cap} voiture(s) · trajet ${F.trip} h · ≈ ${fmtMoney(F.revenue)} / trajet · entretien ${fmtMoney(F.upkeep)} / jour · équipage : ${Object.entries(F.crew).map(([r, n]) => n + ' × ' + ROLES[r].name).join(', ')}</p></div>
         <div class="meta">Prix<br><b>${fmtMoney(F.price)}</b><br><button class="btn primary" data-buy="${k}" ${lock || p.money < F.price ? 'disabled' : ''}>Acheter</button></div></div>`; }).join('');
-      body.innerHTML = `<h3>Mes moyens de transport</h3><table class="list"><tr><th>Moyen</th><th>État</th><th>Bilan</th><th></th></tr>${owned || '<tr><td colspan="4" class="muted">Aucun pour l’instant : seulement votre fourgon et sa remorque.</td></tr>'}</table>
+      const own = p.owned || [];
+      const perso = Object.entries(PERSONAL).map(([k, P]) => { const has = own.includes(k); return `<div class="contract"><div class="id" style="font-size:28px">${P.icon}</div><div class="info"><b>${esc(P.name)}</b>
+        ${has ? '<span class="tag blue">À vous · parking du siège</span>' : ''}<p>${esc(P.desc)}</p></div>
+        <div class="meta">${has ? `<button class="btn" data-psell="${k}">Revendre ${fmtMoney(P.price * 0.6)}</button>` : `Prix<br><b>${fmtMoney(P.price)}</b><br><button class="btn primary" data-pbuy="${k}" ${p.money < P.price ? 'disabled' : ''}>Acheter</button>`}</div></div>`; }).join('');
+      body.innerHTML = `<h3>Mes véhicules (vous conduisez)</h3>${perso}
+        <p class="muted">Garés au parking du siège à côté du fourgon : F pour monter, puis utilisez-les pour les contrats.</p>
+        <h3>Mes moyens de transport (automatiques)</h3><table class="list"><tr><th>Moyen</th><th>État</th><th>Bilan</th><th></th></tr>${owned || '<tr><td colspan="4" class="muted">Aucun pour l’instant : seulement votre fourgon et sa remorque.</td></tr>'}</table>
         <p class="muted">Un moyen de transport ne roule que si son équipage est au complet (onglet Employés). Il enchaîne alors les livraisons tout seul pendant que vous jouez.</p>
         <h3>Acheter</h3>${shop}`;
       body.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const e = buy(this.game.company, b.dataset.buy); if (e) this.game.hud.notify('Achat impossible', e, 'bad'); this.game.audio.cash?.(); this.tablet('fleet'); this.game.save(); });
+      body.querySelectorAll('[data-pbuy]').forEach(b => b.onclick = async () => { const e = buyPersonal(this.game.company, b.dataset.pbuy); if (e) return this.game.hud.notify('Achat impossible', e, 'bad'); this.game.audio.cash?.(); await this.game.spawnOwned(); this.game.hud.notify('Nouveau véhicule', `${PERSONAL[b.dataset.pbuy].name} garé au parking du siège.`); this.tablet('fleet'); this.game.save(); });
+      body.querySelectorAll('[data-psell]').forEach(b => b.onclick = () => { if (!confirm('Revendre ce véhicule à 60 % de son prix ?')) return; const id = b.dataset.psell; if (this.game.removeOwned(id) === false) return this.game.hud.notify('Impossible', 'Videz-le et sortez-en d’abord.', 'bad'); sellPersonal(this.game.company, id); this.tablet('fleet'); this.game.save(); });
       body.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => { if (!confirm('Revendre ce moyen de transport à 60 % de son prix ?')) return; sell(this.game.company, +b.dataset.sell); this.tablet('fleet'); this.game.save(); });
     } else if (tab === 'staff') {
       const total = p.employees.reduce((a, e) => a + e.salary, 0);

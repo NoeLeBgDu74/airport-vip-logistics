@@ -104,39 +104,48 @@ class Mission001 {
       g.hud.notify('Clés remises', `${this.client.name} vous confie la ${car.name}. Le chrono démarre.`);
       this.timeT = performance.now();
       car.stats = { harsh: 0, impacts: 0, maxKmh: 0, dist: 0 };
-      // 4. monter la voiture sur la remorque par les rampes, puis la sangler
-      const tr = g.trailer, dest = this.destSite;
+      // 4. charger : remorque (rampes + sangles, en roulant) ou dépanneuse perso (treuil)
+      const dest = this.destSite;
       this.timeT = performance.now(); car.stats = { harsh: 0, impacts: 0, maxKmh: 0, dist: 0 };
+      const held = () => g.carriers().find(c => c.cargo === car);
+      const nearestC = () => g.carriers().reduce((a, c) => !a || c.host.curPos.distanceTo(car.position) < a.host.curPos.distanceTo(car.position) ? c : a, null);
+      const drvOf = c => c.host.van || c.host; // qui conduit le porteur : le fourgon pour la remorque
+      const nameOf = c => c.rampCols.length ? 'la remorque' : 'la dépanneuse';
       await this.until(() => {
-        const rear = () => tr.rearWorld(), side = () => tr.worldPoint(1.7, 0, -0.15);
-        if (tr.cargo === car) return true;
-        if (tr.onDeck(car)) {
+        if (held()) return true;
+        const c = g.carriers().find(k => k.onDeck(car)) || nearestC(), rear = () => c.rearWorld(), side = () => c.worldPoint(1.7, 0, c.o.spotZ);
+        if (!c.rampCols.length) { // dépanneuse : treuil
+          if (c.anim) this.obj('Chargement au treuil…', 'Le plateau bascule, la voiture monte', side);
+          else if (c.canLoad(car) && !g.current) this.obj('Chargez la voiture au treuil', 'Arrière de la dépanneuse · E', rear);
+          else if (g.current === car) this.obj('Placez la voiture derrière la dépanneuse', 'Dans l’axe, puis sortez (F)', rear);
+          else this.obj('Montez dans la ' + car.name, 'Amenez-la derrière la dépanneuse (F)', () => car.position);
+        } else if (c.onDeck(car)) {
           if (g.current === car) this.obj('Arrêtez-vous et sortez', 'Voiture sur le plateau · frein à main · F pour sortir', side);
           else this.obj('Sanglez la voiture', 'Sur le côté de la remorque · E', side);
-        } else if (!tr.rampsDown) {
-          if (g.current) this.obj('Baissez les rampes de la remorque', 'Garez-vous, sortez (F), puis E à l’arrière de la remorque', rear);
-          else this.obj('Baissez les rampes de la remorque', 'Arrière de la remorque · E', rear);
-        } else if (g.current === car) this.obj('Montez la voiture sur la remorque', 'Dans l’axe des rampes, au pas · arrêtez-vous contre la butée', side);
+        } else if (!c.rampsDown) this.obj('Baissez les rampes de la remorque', g.current ? 'Garez-vous, sortez (F), puis E à l’arrière de la remorque' : 'Arrière de la remorque · E', rear);
+        else if (g.current === car) this.obj('Montez la voiture sur la remorque', 'Dans l’axe des rampes, au pas · arrêtez-vous contre la butée', side);
         else this.obj('Montez dans la ' + car.name, 'Placez-la dans l’axe derrière les rampes (F)', () => car.position);
         return false;
       });
-      g.hud.notify('Voiture chargée', `${car.name} sanglée sur le plateau. Relevez les rampes, puis direction : ${dest.name}.`);
-      // 5. trajet vers B avec le fourgon
+      const C = held(), D = drvOf(C);
+      g.hud.notify('Voiture chargée', `${car.name} bloquée sur ${nameOf(C)}.${C.rampCols.length ? ' Relevez les rampes, puis' : ''} direction : ${dest.name}.`);
+      // 5. trajet vers B
       const destPos = V(dest.car.x, 0, dest.car.z);
       await this.until(() => {
-        const near = tr.curPos.distanceTo(destPos) < 14;
-        if (g.current === g.van) this.obj(near ? 'Arrêtez-vous et sortez' : `Livrez la voiture : ${dest.name}`, near ? 'Fourgon à l’arrêt · F pour sortir' : 'Fourgon + remorque · attention au poids en freinage', near ? destPos : V(dest.gps.x, 0, dest.gps.z));
-        else this.obj('Remontez dans le fourgon', 'F pour monter à bord', () => g.van.position);
-        return near && !g.current && g.van.kmh < 1;
+        const near = C.host.curPos.distanceTo(destPos) < 14;
+        if (g.current === D) this.obj(near ? 'Arrêtez-vous et sortez' : `Livrez la voiture : ${dest.name}`, near ? 'À l’arrêt · F pour sortir' : 'Attention au poids en freinage', near ? destPos : V(dest.gps.x, 0, dest.gps.z));
+        else this.obj(`Remontez dans : ${D.name}`, 'F pour monter à bord', () => D.position);
+        return near && !g.current && D.kmh < 1;
       });
       this.delivered = true; this.deliverTime = this.elapsed(); g.hud.setTimer(null);
-      // 6. décharger : rampes, sangles, marche arrière
+      // 6. décharger
       await this.until(() => {
-        const rear = () => tr.rearWorld(), side = () => tr.worldPoint(1.7, 0, -0.15);
-        const off = tr.cargo !== car && !tr.onDeck(car) && !tr.carrier.onRamps(car) && car.position.y < car.bodyY + 0.3;
+        const rear = () => C.rearWorld(), side = () => C.worldPoint(1.7, 0, C.o.spotZ);
+        const off = C.cargo !== car && !C.anim && !C.onDeck(car) && !C.onRamps(car) && car.position.y < car.bodyY + 0.3;
         if (off) return true;
-        if (!tr.rampsDown) this.obj('Baissez les rampes', 'Arrière de la remorque · E', rear);
-        else if (tr.cargo === car) this.obj('Retirez les sangles', 'Sur le côté de la remorque · E', side);
+        if (!C.rampCols.length) this.obj(C.anim ? 'Déchargement au treuil…' : 'Déchargez au treuil', 'Arrière de la dépanneuse · E', rear);
+        else if (!C.rampsDown) this.obj('Baissez les rampes', 'Arrière de la remorque · E', rear);
+        else if (C.cargo === car) this.obj('Retirez les sangles', 'Sur le côté de la remorque · E', side);
         else if (g.current === car) this.obj('Descendez la voiture en marche arrière', 'Doucement, dans l’axe des rampes', rear);
         else this.obj('Montez dans la ' + car.name, 'Puis reculez pour descendre de la remorque (F)', () => car.position);
         return false;

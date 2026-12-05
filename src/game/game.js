@@ -132,6 +132,7 @@ export class Game {
     this.missions.idle();
     this.state = 'play'; this.hud.show(true); this.input.wantLock = true;
     const resumed = profile.flags.introSeen && this.restoreWorld(profile.world);
+    for (const v of this.owned || []) v.dispose(); this.owned = []; this.spawnOwned();
     if (!this._saveHooks) { this._saveHooks = true; addEventListener('pagehide', () => this.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); }); }
     this.audio.startMusic('game'); this.audio.startAmbience(); this.audio.ambienceLevel(1);
     this.update(0.016);
@@ -185,7 +186,25 @@ export class Game {
   focusPos() { return this.current ? this.current.position : this.player.pos; }
 
   // ---------- Véhicules ----------
-  drivables() { return [this.van, this.missionCar].filter(Boolean); }
+  drivables() { return [this.van, ...(this.owned || []), this.missionCar].filter(Boolean); }
+  // véhicules personnels achetés : garés au parking du siège, à côté du fourgon
+  async spawnOwned() {
+    this.owned ??= [];
+    const ids = this.profile?.owned || [];
+    for (const id of ids) {
+      if (this.owned.some(v => v.id === id)) continue;
+      const k = this.owned.length + 1, at = { x: L.van.x - 7 * k, z: L.van.z, yaw: L.van.yaw };
+      const v = await Vehicle.create(this, id, at).catch(e => { console.warn('[AVL] véhicule perso indisponible', id, e); return null; });
+      if (!v) continue;
+      v.keysGiven = true; v.owned = true; v.sound = v.sound || this.audio.createEngine(v.def.sound);
+      this.owned.push(v);
+    }
+  }
+  removeOwned(id) {
+    const i = (this.owned || []).findIndex(v => v.id === id); if (i < 0) return true;
+    const v = this.owned[i]; if (this.current === v || v.carrier?.cargo) return false;
+    v.dispose(); this.owned.splice(i, 1); return true;
+  }
   async spawnMissionCar(paint, at = L.villaCar, id = 'ferrari_458') {
     if (this.missionCar) { this.missionCar.dispose(); this.missionCar = null; }
     if (!CATALOG[id]) id = 'ferrari_458';
@@ -203,7 +222,7 @@ export class Game {
   }
   resetMissionWorld() {
     if (this.current === this.missionCar && this.missionCar) this.exitVehicle(true);
-    this.trailer?.clear();
+    this.trailer?.clear(); for (const v of this.owned || []) v.carrier?.clear();
     this.missionCar?.dispose(); this.missionCar = null;
     this.client.hide(); this.clearInteractions();
     const p = this.plane; p.anim = null; p.doorT = 0; p.rampT = 0; p.applyDoor(); p.applyRamp(); p.showStraps(null); p.setPose(L.stand.x, 0, L.stand.z, 0); p.gear.visible = true; p.engineSpin = 0; p.panelScreen.emissive.set(0x2f86ff);
@@ -353,6 +372,12 @@ export class Game {
       const dist = (x, z) => c.worldPoint(x, 0, z).setY(p.y).distanceTo(p);
       const dRear = Math.min(dist(1.6, c.o.rearZ), dist(-1.6, c.o.rearZ), dist(0, c.o.rearZ - c.o.reach - 0.6));
       const dSide = Math.min(dist(1.7, c.o.spotZ), dist(-1.7, c.o.spotZ));
+      if (!c.rampCols.length) { // dépanneuse : plateau basculant + treuil
+        const car = this.drivables().find(v => c.canLoad(v));
+        if (car) offer(dRear, 2.6, { label: `Charger la ${car.name} au treuil`, onUse: () => { this.audio.strap?.(); c.load(car).then(() => this.hud.notify('Voiture chargée', 'Plateau relevé, voiture sanglée.')); } });
+        if (c.cargo) offer(dRear, 2.6, !c.o.stopped() ? { blocked: 'Arrêtez la dépanneuse' } : { label: `Décharger la ${c.cargo.name} au treuil`, onUse: () => { this.audio.strap?.(); c.unload(); } });
+        continue;
+      }
       if (c.cargo) offer(dSide, 2.6, { label: `Retirer les sangles (${c.cargo.name})`, onUse: () => { c.unstrap(); this.hud.notify('Sangles retirées', c.rampsReady ? 'Descendez la voiture en marche arrière, doucement.' : 'Baissez les rampes pour descendre la voiture.'); } });
       else { const car = this.drivables().find(v => c.canStrap(v)); if (car) offer(dSide, 2.6, { label: `Sangler la ${car.name} (4 sangles)`, onUse: () => { c.strap(car); this.hud.notify('Voiture sanglée', 'Relevez les rampes avant de partir.'); } }); }
       if (c.rampCols.length) {
