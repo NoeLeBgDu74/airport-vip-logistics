@@ -1,0 +1,7 @@
+{
+  "name": "airport-vip-logistics",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AIRPORT VIP LOGISTICS — NewGen Studio. Simulateur de logistique automobile de luxe (Three.js + Rapier).",
+  "scripts": { "start": "node serve.js 8210" }
+}

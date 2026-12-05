@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIRPORT VIP LOGISTICS — NewGen Studio</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/rapier.es.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<!-- Bandes cinéma + sous-titres -->
+<div id="letterbox"><div class="bar top"></div><div class="bar bottom"></div>
+  <div id="cineCaption"></div><div id="cineSkip">ESPACE · passer</div></div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="objective"><div class="obj-tag">OBJECTIF</div><div id="objText"></div><div id="objSub"></div><div id="objTimer"></div></div>
+  <div id="money"><span id="moneyVal">0 €</span><span id="repVal"></span></div>
+  <div id="notifs"></div>
+  <div id="prompt" class="hidden"><kbd id="promptKey">E</kbd><span id="promptText"></span></div>
+  <div id="gps"><canvas id="gpsCanvas" width="220" height="220"></canvas><div id="gpsDist"></div></div>
+  <div id="dash" class="hidden">
+    <div id="dashName"></div>
+    <div class="dash-row"><div id="spdVal">0</div><div class="dash-unit">km/h</div><div id="gearVal">N</div></div>
+    <div class="dash-bars">
+      <div class="bar-l"><span>CARBURANT</span><div class="gauge"><i id="fuelBar"></i></div></div>
+      <div class="bar-l"><span>ÉTAT</span><div class="gauge"><i id="dmgBar"></i></div></div>
+    </div>
+    <div id="dashIcons"><span id="icoLights">FEUX</span><span id="icoHB">FREIN À MAIN</span><span id="icoCam">VUE EXT.</span></div>
+  </div>
+  <div id="keysHint"></div>
+  <div id="crosshair"></div>
+</div>
+
+<!-- Panneaux (tablette entreprise, pause, résultats, dialogues) -->
+<div id="overlay" class="hidden"></div>
+
+<!-- Intro / menu / chargement -->
+<div id="splash"><div class="splash-in"><div class="splash-dot"></div><div>Cliquez ou appuyez sur une touche</div><small>Casque ou haut-parleurs recommandés</small></div></div>
+<div id="intro" class="hidden"></div>
+<div id="menu" class="hidden"></div>
+<div id="loading" class="hidden"></div>
+<div id="fade"></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

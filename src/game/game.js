@@ -1,0 +1,323 @@
+// Chef d'orchestre : chargement du monde, états (menu / jeu / cinématique / pause), boucle, véhicules,
+// interactions, sauvegarde, cinématiques globales (arrivée, départ de l'avion).
+import * as THREE from 'three';
+import { Physics } from '../core/physics.js';
+import { loadHDR, exists } from '../core/assets.js';
+import { setAniso } from '../core/textures.js';
+import { writeSlot, writeSettings } from '../core/save.js';
+import { Environment } from '../world/environment.js';
+import { buildAirport } from '../world/airport.js';
+import { buildCity } from '../world/city.js';
+import { CargoPlane, PLANE_DIMS } from '../world/cargoPlane.js';
+import { Ambient } from '../world/ambient.js';
+import { L } from '../world/layout.js';
+import { Vehicle } from '../vehicles/vehicle.js';
+import { Player, makeCharacter } from '../player/player.js';
+import { CameraRig } from '../player/cameraRig.js';
+import { Cinematics, V } from './cinematics.js';
+import { MissionManager } from './missions.js';
+import { Company } from './company.js';
+import { PAINTS } from './missionsData.js';
+import { HUD } from '../ui/hud.js';
+import { Panels } from '../ui/panels.js';
+import { Menu } from '../ui/menu.js';
+
+const KEYS_FOOT = '<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd>Se déplacer<kbd>Maj</kbd>Courir<kbd>E</kbd>Interagir<kbd>F</kbd>Véhicule<kbd>V</kbd>Vue<kbd>Tab</kbd>Tablette<kbd>Échap</kbd>Pause';
+const KEYS_CAR = '<kbd>Z</kbd>Accélérer<kbd>S</kbd>Freiner / arrière<kbd>Q</kbd><kbd>D</kbd>Diriger<kbd>Espace</kbd>Frein à main<kbd>L</kbd>Phares<kbd>V</kbd>Vue<kbd>R</kbd>Redresser<kbd>F</kbd>Sortir';
+
+class ClientNPC {
+  constructor(game) { this.game = game; }
+  async init() {
+    const c = await makeCharacter({ body: 0xe9e3d6, joints: 0xc9a25a });
+    Object.assign(this, c); this.root.visible = false; this.game.scene.add(this.root);
+    this.actions.idle.play(); this.cur = this.actions.idle;
+  }
+  show(info) { this.info = info; this.root.position.set(L.client.x, 0, L.client.z); this.root.rotation.y = -Math.PI / 2 - 0.5; this.root.visible = true; }
+  hide() { this.root.visible = false; }
+  lookAt(p) { this.root.rotation.y = Math.atan2(p.x - this.root.position.x, p.z - this.root.position.z); }
+  agree() {
+    const a = this.actions.agree; if (!a) return;
+    a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = false; a.play(); this.actions.idle.crossFadeTo(a, 0.3, false);
+    setTimeout(() => { this.actions.idle.reset().play(); a.crossFadeTo(this.actions.idle, 0.4, false); }, 2200);
+  }
+  update(dt) { if (this.root.visible) this.mixer.update(dt); }
+}
+
+export class Game {
+  constructor(engine, audio, input, settings) {
+    this.engine = engine; this.audio = audio; this.input = input; this.settings = settings;
+    this.scene = engine.scene; this.state = 'boot'; this.time = 0; this.acc = 0;
+    this.interactions = []; this.current = null; this.missionCar = null; this.profile = null;
+    this.hud = new HUD(this); this.panels = new Panels(this); this.menu = new Menu(this);
+    this.cine = new Cinematics(this);
+    this.panels.onPanelClosed = () => { if (this.state === 'play' && !this.cine.playing) this.input.lock(); };
+  }
+
+  // ---------- Chargement ----------
+  async load(progress) {
+    const step = (k, label) => progress?.(k, label);
+    step(0.05, 'Initialisation de la physique');
+    this.phys = new Physics();
+    setAniso(this.engine.renderer);
+    step(0.12, 'Ciel et éclairage');
+    const hdr = await loadHDR('assets/env/venice_sunset_1k.hdr');
+    const pm = new THREE.PMREMGenerator(this.engine.renderer); const envMap = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
+    this.env = new Environment(this.engine, envMap);
+    step(0.25, 'Construction de l’aéroport');
+    const ctx = { scene: this.scene, phys: this.phys, env: this.env };
+    buildAirport(ctx);
+    step(0.4, 'Routes, quartier d’affaires et villas');
+    buildCity(ctx); this.worldCtx = ctx;
+    step(0.5, 'Avions cargo');
+    this.plane = new CargoPlane(ctx, { x: L.stand.x, z: L.stand.z, yaw: 0, livery: 'newgen' });
+    this.plane2 = new CargoPlane(ctx, { x: L.stand2.x, z: L.stand2.z, yaw: 0, livery: 'other', lite: true, name: 'Aérofret 777F' });
+    { const s = L.stand2, P = this.phys; P.box(s.x, 4.2, s.z - 32, 3.3, 1.9, 24); for (const sx of [-1, 1]) for (const sp of [10.5, 19.5]) P.box(s.x + sx * (2.4 + sp), 2.15, s.z - 20 - sp * 0.71 + 2.6, 1.45, 1.45, 3.6); for (const gx of [-4.8, -1.7, 1.7, 4.8]) P.box(s.x + gx, 1.3, s.z - 28.4, 0.75, 1.3, 1.6); P.box(s.x, 4, s.z - 5, 3, 3, 5); }
+    step(0.6, 'Véhicules');
+    this.van = await Vehicle.create(this, 'van_newgen', { x: L.van.x, z: L.van.z, yaw: L.van.yaw });
+    this.displayCars = [];
+    for (const [i, [x, z]] of ctx.storageSlots.entries()) this.displayCars.push(await Vehicle.create(this, 'ferrari_458', { static: true, x, z, yaw: Math.PI, paint: PAINTS[(i + 1) % PAINTS.length].color }));
+    for (const [i, [x, z, yaw]] of ctx.showroomSlots.entries()) this.displayCars.push(await Vehicle.create(this, 'ferrari_458', { static: true, x, z, yaw, paint: [0xc8102e, 0xf0f0f0, 0x101215, 0x1f4fb8][i] }));
+    step(0.78, 'Personnages');
+    this.player = await Player.create(this); this.player.setActive(false);
+    this.client = new ClientNPC(this); await this.client.init();
+    step(0.88, 'Vie de l’aéroport');
+    this.ambient = new Ambient(this); await this.ambient.init();
+    this.rig = new CameraRig(this.engine.camera, this.phys);
+    this.missions = new MissionManager(this);
+    await this.audio.loadSamples();
+    this.van.sound = this.audio.createEngine(this.van.def.sound);
+    this.applySettings();
+    step(0.96, 'Compilation des shaders');
+    this.engine.renderer.compile(this.scene, this.engine.camera);
+    // si Échap libère la souris pendant le jeu : pause
+    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.state === 'play' && !this.panels.open && !this.cine.playing) this.panels.pause(); });
+    step(1, 'Prêt');
+  }
+
+  applySettings() {
+    const s = this.settings;
+    this.engine.setQuality(s.quality, this.env?.sun);
+    this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx }); this.audio.voice = s.voice;
+    this.input.sens = s.sens;
+    if (this.env) { this.env.setWeather(s.weather); this.env.cycle = s.dayCycle; }
+    writeSettings(s);
+  }
+
+  // ---------- Menu ----------
+  toMenu() {
+    if (this.missions.active) { this.missions.active.abort(); this.resetMissionWorld(); }
+    if (this.current) this.exitVehicle(true);
+    this.state = 'menu'; this.hud.show(false); this.panels.close(); this.input.wantLock = false; this.input.unlock();
+    this.player.setActive(false); this.menuT = 0; this.rig.active = false;
+    this.audio.startMusic('menu'); this.audio.ambienceLevel(0.35);
+    this.menu.show();
+  }
+
+  // ---------- Nouvelle partie / chargement ----------
+  async startGame(profile, slot) {
+    this.audio.confirm();
+    const fade = document.getElementById('fade'); fade.classList.remove('out');
+    await new Promise(r => setTimeout(r, 1100));
+    this.menu.hide();
+    this.profile = profile; this.slot = slot;
+    this.company = new Company(profile, { onMoney: (a, label) => this.hud.notify(a >= 0 ? 'Paiement reçu' : 'Dépense', `${label} · ${a >= 0 ? '+' : ''}${Math.round(a).toLocaleString('fr-FR')} €`, a >= 0 ? 'money' : 'bad') });
+    this.env.time = profile.timeOfDay ?? 17.2;
+    this.player.setActive(true); this.player.setPosition(L.spawn.x, 0.05, L.spawn.z, L.spawn.yaw);
+    this.rig.active = true; this.rig.yaw = L.spawn.yaw + Math.PI; this.rig.pitch = -0.15; this.rig.setMode('foot-' + this.rig.footMode, true);
+    this.van.teleport(L.van.x, 0, L.van.z, L.van.yaw); this.van.fuel = this.van.def.fuel;
+    this.missions.idle();
+    this.state = 'play'; this.hud.show(true); this.input.wantLock = true;
+    this.audio.startMusic('game'); this.audio.startAmbience(); this.audio.ambienceLevel(1);
+    this.update(0.016);
+    fade.classList.add('out');
+    if (!profile.flags.introSeen) {
+      await new Promise(r => setTimeout(r, 400));
+      await this.playArrival();
+      profile.flags.introSeen = true; this.save();
+      this.hud.notify('Bienvenue', `${profile.company} démarre avec ${profile.money.toLocaleString('fr-FR')} € et un fourgon de service.`);
+    }
+    this.hud.notify('Votre véhicule', 'Le fourgon de service NewGen est juste à côté de vous : F pour monter.');
+    this.input.lock();
+  }
+  save() {
+    if (!this.profile) return;
+    this.profile.timeOfDay = this.env.time;
+    writeSlot(this.slot, this.profile);
+  }
+
+  // ---------- Interactions (touche E) ----------
+  addInteraction(it) { this.interactions.push(it); return it; }
+  removeInteraction(it) { const i = this.interactions.indexOf(it); if (i >= 0) this.interactions.splice(i, 1); }
+  clearInteractions() { this.interactions.length = 0; }
+  focusPos() { return this.current ? this.current.position : this.player.pos; }
+
+  // ---------- Véhicules ----------
+  drivables() { return [this.van, this.missionCar].filter(Boolean); }
+  async spawnMissionCar(paint) {
+    if (this.missionCar) { this.missionCar.dispose(); this.missionCar = null; }
+    // Lamborghini si son modèle GLB a été fourni, sinon la Ferrari 458 Spider (modèle réel disponible)
+    const id = (await exists('assets/models/cars/lamborghini_huracan.glb')) ? 'lamborghini_huracan' : 'ferrari_458';
+    const car = await Vehicle.create(this, id, { x: L.villaCar.x, z: L.villaCar.z, yaw: L.villaCar.yaw, paint });
+    car.sound = this.audio.createEngine(car.def.sound);
+    car.onImpact = (v, mag, dmg) => { this.audio.impact(mag / 3.6); if (this.current === v && dmg > 1) this.hud.notify('Choc', `${v.name} endommagée (−${dmg.toFixed(1)} %)`, 'bad'); };
+    this.van.onImpact = (v, mag) => this.audio.impact(mag / 3.6);
+    this.missionCar = car;
+    if (car.placeholder) console.info('[AVL] ' + car.def.placeholderNote);
+    return car;
+  }
+  resetMissionWorld() {
+    if (this.current === this.missionCar && this.missionCar) this.exitVehicle(true);
+    this.missionCar?.dispose(); this.missionCar = null;
+    this.client.hide(); this.clearInteractions();
+    const p = this.plane; p.anim = null; p.doorT = 0; p.rampT = 0; p.applyDoor(); p.applyRamp(); p.showStraps(null); p.setPose(L.stand.x, 0, L.stand.z, 0); p.gear.visible = true; p.engineSpin = 0; p.panelScreen.emissive.set(0x2f86ff);
+    if (this.current !== this.van && this.van.position.distanceTo(V(L.van.x, 0, L.van.z)) > 40) this.van.teleport(L.van.x, 0, L.van.z, L.van.yaw);
+    this.van.fuel = this.van.def.fuel;
+  }
+  // Arrivée chez le client : on stoppe net le véhicule conduit et on le gare hors du portail
+  parkAtVilla() {
+    const v = this.current; if (!v) return;
+    v.teleport(L.villa.x - 36, 0, L.villa.z + 9, Math.PI / 2);
+    v.input = { throttle: 0, brake: 0, steer: 0, handbrake: true };
+  }
+  enterVehicle(v) {
+    if (v.locked) return this.hud.notify('Véhicule arrimé', 'La voiture est sanglée dans la soute.');
+    if (v === this.missionCar && !v.keysGiven) return this.hud.notify('Véhicule verrouillé', 'Le client doit d’abord vous remettre les clés (inspection de départ).', 'bad');
+    this.current = v; v.driver = this.player; v.input = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+    this.player.setActive(false); this.audio.door(true);
+    if (this.env.night > 0.5) v.setLights(true);
+    this.rig.carYawS = v.yaw(); this.rig.orbitYaw = 0; this.rig.setMode('car-' + this.rig.carMode);
+  }
+  exitVehicle(force = false) {
+    const v = this.current; if (!v) return;
+    if (!force && v.kmh > 8) return this.hud.notify('Trop rapide', 'Arrêtez le véhicule avant d’en sortir.');
+    const dp = v.doorPoint(), gy = Math.max(0, v.position.y - v.bodyY + 0.05);
+    v.driver = null; v.input = { throttle: 0, brake: 0, steer: 0, handbrake: true }; this.current = null;
+    this.player.setActive(true); this.player.setPosition(dp.x, gy + 0.05, dp.z, v.yaw());
+    this.audio.door(true);
+    this.rig.yaw = v.yaw() + Math.PI; this.rig.setMode('foot-' + this.rig.footMode);
+  }
+  nearestVehicle() {
+    let best = null, bd = 1e9; const p = this.player.pos;
+    for (const v of this.drivables()) { const d = Math.min(v.doorPoint().distanceTo(p), v.position.clone().setY(p.y).distanceTo(p) - 1.2); if (d < bd) { bd = d; best = v; } }
+    return bd < 2.4 ? best : null;
+  }
+
+  // ---------- Boucle ----------
+  update(dt) {
+    dt = Math.min(dt, 0.1); this.time += dt;
+    const inp = this.input, st = this.state;
+    if (st === 'menu') this.updateMenuCam(dt);
+    if (st === 'play') this.handleKeys(dt);
+    const uiBlock = this.panels.open && this.panels.open !== 'dialog' ? this.panels.open : (this.panels.open === 'dialog' ? 'dialog' : null);
+    const frozen = this.panels.open === 'pause' || this.panels.open === 'settings';
+    if (!frozen) {
+      // entrées du véhicule conduit
+      const v = this.current;
+      if (v) {
+        const drive = st === 'play' && !uiBlock && !this.cine.playing;
+        v.input.throttle = drive && inp.key('KeyW', 'ArrowUp') ? 1 : 0;
+        v.input.brake = drive && inp.key('KeyS', 'ArrowDown') ? 1 : 0;
+        v.input.steer = drive ? (inp.key('KeyA', 'ArrowLeft') ? 1 : 0) - (inp.key('KeyD', 'ArrowRight') ? 1 : 0) : 0;
+        v.input.handbrake = !drive ? true : inp.key('Space');
+      } else if (st === 'play' && this.player.collider.isEnabled()) {
+        this.player.update(dt, inp, this.rig.yaw, !!uiBlock || this.cine.playing);
+      }
+      // physique à pas fixe
+      this.acc += dt; let n = 0;
+      while (this.acc >= this.phys.step && n < 5) {
+        for (const veh of this.drivables()) veh.step(this.phys.step);
+        this.phys.world.step(); this.acc -= this.phys.step; n++;
+      }
+      if (n >= 5) this.acc = 0;
+      const alpha = this.acc / this.phys.step;
+      for (const veh of this.drivables()) veh.render(alpha, dt);
+      this.plane.update(dt, this.time); this.plane2.update(dt, this.time);
+      this.ambient.update(dt, this.time); this.client.update(dt);
+      if (this.profile && st !== 'menu') { this.profile.playtime += dt; this.company.tick(dt * this.env.speed * (this.env.cycle ? 1 : 0)); }
+      this.env.update(dt, this.cine.playing ? this.engine.camera.position : this.focusPos());
+      if (st === 'play') this.missions.update(dt);
+      // tir de pneus
+      const slip = this.current ? this.current.slip : 0; this.audio.tire(slip);
+    }
+    // caméra
+    const m = inp.mouse();
+    if (this.cine.playing) { if (inp.hit('Space', 'Escape')) this.cine.skip(); this.cine.update(dt); }
+    else if (st === 'play' && !frozen) this.rig.update(dt, uiBlock ? { x: 0, y: 0 } : m, uiBlock ? 0 : inp.wheel, { vehicle: this.current, player: this.current ? null : this.player });
+    if (st === 'play') { this.hud.update(dt); this.updatePrompt(); this.hud.keys(this.current ? KEYS_CAR : KEYS_FOOT); }
+    this.hud.root.style.opacity = this.cine.playing ? '0' : '1';
+    this.engine.render();
+    inp.endFrame();
+  }
+
+  handleKeys() {
+    const inp = this.input, p = this.panels;
+    if (this.cine.playing) return;
+    if (p.open && performance.now() - p.openedAt < 350) return;
+    if (inp.hit('Tab')) { if (p.open === 'tablet') { p.close(); this.input.lock(); } else if (!p.open) { this.input.unlock(); p.tablet(); } return; }
+    if (inp.hit('Escape')) { if (p.open && p.open !== 'dialog') { p.close(); } else if (!p.open) { this.input.unlock(); p.pause(); } return; }
+    if (p.open) return;
+    if (inp.hit('KeyV')) this.rig.toggleView(!!this.current);
+    if (inp.hit('KeyF')) { if (this.current) this.exitVehicle(); else { const v = this.nearestVehicle(); if (v) this.enterVehicle(v); } }
+    if (this.current) {
+      if (inp.hit('KeyL')) { this.current.setLights(!this.current.lights); this.audio.click(); }
+      if (inp.hit('KeyR') && this.current.kmh < 5 && !this.current.locked) { const c = this.current; c.teleport(c.position.x, Math.max(0, c.position.y - c.bodyY), c.position.z, c.yaw()); this.hud.notify('Véhicule redressé', ''); }
+    } else if (inp.hit('KeyE') && this.activeInteraction) {
+      const it = this.activeInteraction; this.activeInteraction = null; this.audio.click(); it.onUse();
+    }
+  }
+  updatePrompt() {
+    this.activeInteraction = null;
+    if (this.current || this.panels.open || this.cine.playing) { this.hud.prompt(null); return; }
+    const p = this.player.pos; let best = null, bd = 1e9, blockedMsg = null;
+    for (const it of this.interactions) {
+      const d = it.pos().clone().setY(p.y).distanceTo(p);
+      if (d > it.radius) continue;
+      const b = it.blocked?.(); if (b) { blockedMsg = b; continue; }
+      if (d < bd) { bd = d; best = it; }
+    }
+    // borne des contrats (hors contrat actif)
+    if (!best && !this.missions.active && V(L.kiosk.x, p.y, L.kiosk.z).distanceTo(p) < 2.2) best = { label: 'Consulter les contrats', onUse: () => { this.input.unlock(); this.panels.tablet('contracts'); } };
+    if (best) { this.activeInteraction = best; this.hud.prompt(best.label, 'E'); }
+    else if (blockedMsg) this.hud.prompt(blockedMsg, '!');
+    else { const v = this.nearestVehicle(); this.hud.prompt(v ? `Monter dans : ${v.name}` : null, 'F'); }
+  }
+
+  updateMenuCam(dt) {
+    this.menuT = (this.menuT || 0) + dt;
+    const t = this.menuT * 0.035, c = V(L.stand.x, 0, L.stand.z - 28);
+    const r = 62 + Math.sin(t * 1.7) * 10;
+    const cam = this.engine.camera;
+    cam.position.set(c.x + Math.cos(t + 0.6) * r, 9 + Math.sin(t * 1.3) * 4, c.z + Math.sin(t + 0.6) * r + 10);
+    cam.lookAt(c.x - 6, 5, c.z + 6); cam.fov = 42; cam.updateProjectionMatrix();
+  }
+
+  // ---------- Cinématiques globales ----------
+  playArrival() {
+    const pl = this.plane.group.position, pp = this.player.pos;
+    return this.cine.play([
+      { dur: 5, from: [V(-760, 170, -180), V(-50, 0, -330)], to: [V(-430, 110, -110), V(40, 0, -260)], caption: 'AÉROPORT NEWGEN INTERNATIONAL', sub: 'ZONE CARGO', fov: 45 },
+      { dur: 5, pos: t => { const a = 0.9 - t * 0.9; return V(pl.x + Math.cos(a) * 58, 14 - t * 6, pl.z - 28 + Math.sin(a) * 58); }, look: () => V(pl.x, 5, pl.z - 26), fov: 40, caption: 'BOEING 747-8F', sub: 'CARGO AFFRÉTÉ · POSTE 1' },
+      { dur: 4.5, from: [V(-30, 2.5, -8), V(-75, 7, -40)], to: [V(-44, 5, -18), V(-75, 12, -38)], caption: this.profile.company.toUpperCase(), sub: 'VOTRE ENTREPRISE · SIÈGE SOCIAL', fov: 50, dof: { focus: 30, aperture: 0.0006 } },
+      { dur: 3.5, from: [V(pp.x + 6, 3, pp.z + 7), V(pp.x, 1.5, pp.z)], to: [V(pp.x + 2.5, 2.4, pp.z + 4.5), V(pp.x, 1.4, pp.z)], caption: 'PREMIER CONTRAT', sub: 'RENDEZ-VOUS À LA BORNE DES CONTRATS', fov: 45 },
+    ]);
+  }
+  // Départ : repoussage, roulage, décollage — la voiture arrimée suit l'avion
+  async departure(dest) {
+    const p = this.plane, rz = L.runway.z, tz = L.taxiway.z, jet = this.audio.createJet();
+    const f = { v: 0, x: 0, y: 0, pitch: 0 };
+    const pose = (x, y, z, yaw, pitch = 0) => { p.setPose(x, y, z, yaw, pitch); p.group.updateMatrixWorld(true); };
+    const P = (x, y, z) => () => p.worldPoint(x, y, z);
+    await this.cine.play([
+      { dur: 7, linear: true, pos: () => V(L.stand.x + 26, 2.2, L.stand.z + 30), look: P(0, 5, -18), fov: 40, caption: `VOL NG 7741 · ${dest.toUpperCase()}`, sub: 'REPOUSSAGE',
+        onStart: () => { p.engineSpin = 4; jet?.set(0.15, 0.2); }, onUpdate: k => pose(L.stand.x, 0, L.stand.z - 30 * k, 0) },
+      { dur: 7, linear: true, pos: P(32, 4.5, -6), look: P(0, 5, -25), fov: 48, caption: 'ROULAGE', sub: 'TAXIWAY ALPHA',
+        onStart: () => { p.engineSpin = 18; jet?.set(0.35, 0.4); }, onUpdate: k => pose(280 - 60 * k, 0, tz, -Math.PI / 2) },
+      { dur: 13, linear: true, pos: () => V(-430, 1.7, rz + 40), look: P(0, 5, -28), fov: [26, 34], caption: 'DÉCOLLAGE', sub: dest.toUpperCase(),
+        onStart: () => { Object.assign(f, { v: 0, x: -900, y: 0, pitch: 0 }); p.engineSpin = 40; jet?.set(1, 1); },
+        onUpdate: (k, dt) => { f.v += 4.8 * dt; f.x += f.v * dt; if (f.v > 58) { f.pitch = Math.min(0.17, f.pitch + dt * 0.08); f.y += f.v * Math.sin(f.pitch) * dt; } pose(f.x, f.y, rz, Math.PI / 2, -f.pitch); } },
+      { dur: 6, linear: true, pos: () => V(f.x - 140, 4, rz - 30), look: P(0, 4, -25), fov: 38, caption: 'LIVRAISON EN COURS', sub: this.missionCar ? this.missionCar.name.toUpperCase() + ' À BORD' : '',
+        onUpdate: (k, dt) => { f.v += 3 * dt; f.x += f.v * dt; f.pitch = Math.min(0.2, f.pitch + dt * 0.03); f.y += f.v * Math.sin(f.pitch) * dt; if (f.y > 15) p.gear.visible = false; pose(f.x, f.y, rz, Math.PI / 2, -f.pitch); jet?.set(Math.max(0.2, 1 - k), 1); } },
+    ]);
+    jet?.stop();
+  }
+}
