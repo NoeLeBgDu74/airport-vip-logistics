@@ -29,6 +29,8 @@ export const SITES = {
     cam: { x: -340, z: 300 }, kind: 'concession' },
   pins: { name: 'Résidence des Pins', car: { x: 190, z: 281, yaw: Math.PI / 2 }, client: { x: 184, z: 284 }, gps: { x: 190, z: 300 }, park: { x: 160, z: 309, yaw: Math.PI / 2 },
     cam: { x: 190, z: 262 }, kind: 'résidence' },
+  airport: { name: 'Aéroport — Arrivées VIP', car: { x: 30, z: -122, yaw: Math.PI }, client: { x: 35.5, z: -119 }, gps: { x: 30, z: -110 }, park: { x: 22, z: -100, yaw: Math.PI },
+    cam: { x: 40, z: -110 }, kind: 'aéroport' },
 };
 
 // Graphe routier pour le GPS (nœuds + arêtes)

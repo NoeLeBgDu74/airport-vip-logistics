@@ -8,7 +8,7 @@ export function newProfile(companyName = 'NewGen VIP Logistics') {
     money: 25000, revenue: 0, expenses: 0, salaries: 0, reputation: 3.0, ratings: [],
     completed: {},             // { missionId: { count, bestStars } }
     vehicles: ['van_newgen'],  // véhicules professionnels possédés
-    trucks: [], employees: [], upgrades: [],
+    trucks: [], employees: [], upgrades: [], fleet: [],  // fleet : moyens de transport achetés (voir game/fleet.js)
     flags: { introSeen: false, hqSeen: false },
     timeOfDay: 17.2, ledger: [], // historique des opérations
   };

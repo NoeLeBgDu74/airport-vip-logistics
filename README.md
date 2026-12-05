@@ -15,7 +15,8 @@ Simulateur de logistique automobile de luxe en 3D (Three.js + Rapier), pour PC W
 - Personnage (marche, course, 1re / 3e personne) ; fourgon de service garé juste à côté du point d'apparition
 - Conduite physique (Rapier raycast vehicle) : boîte auto, marche arrière, frein à main, carburant, dégâts avec déformation de carrosserie, phares, vrai son moteur enregistré
 - Caméras : extérieure (orbite souris), habitacle, transitions fluides, anticollision
-- **Contrat M001 complet** : borne → villa (cinématique) → dialogue client → inspection de départ → clés → retour à l'aéroport chronométré → zone de réception → inspection d'arrivée → ouverture de la soute (porte avant + rampe, cinématique) → montée **physique** de la voiture dans la soute → arrimage par 4 sangles (la voiture devient solidaire de l'avion) → fermeture → repoussage, roulage, décollage → note 5 critères, paiement, réputation
+- **Contrats A → B** : borne → lieu de départ (cinématique) → dialogue client → inspection → clés → la voiture est chargée au treuil sur la remorque attelée au fourgon (vraie physique : rotule d'attelage, 4 roues suspendues, poids de la voiture) → trajet chronométré → déchargement → remise des clés au destinataire → note et paiement. 6 contrats débloqués l'un après l'autre.
+- **Entreprise** : embauche (convoyeurs, chauffeurs poids lourd, cheminots, marins, pilotes) et achat de moyens de transport (fourgons, camion 8 places, train porte-autos, navire roulier, avion cargo) qui enchaînent des livraisons automatiques ; salaires et entretien prélevés chaque jour de jeu.
 - Vie de l'aéroport : tracteurs à bagages, personnel au sol, avions qui décollent / atterrissent, annonces vocales fictives, cycle jour/nuit, pluie
 
 ## Commandes

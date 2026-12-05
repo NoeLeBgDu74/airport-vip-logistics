@@ -41,7 +41,7 @@ class Mission001 {
   constructor(game, data, mgr) {
     this.game = game; this.data = data; this.mgr = mgr; this.id = data.id; this.aborted = false;
     this.client = pick(CLIENTS); this.paint = pick(PAINTS); this.carId = pick(data.cars || ['ferrari_458']); this.site = SITES[data.site] || SITES.villa;
-    this.dest = pick(['Dubaï (DXB)', 'Genève (GVA)', 'Tokyo (HND)', 'New York (JFK)', 'Monaco via Nice (NCE)']);
+    this.destSite = SITES[data.dest] || pick(Object.values(SITES).filter(x => x !== this.site)); this.dest = this.destSite.name;
     this.timeT = null; this.apronSpeeding = 0; this.speedCool = 0; this.noLights = 0; this.rampImpact = 0;
   }
   abort() { this.aborted = true; for (const w of this.mgr.waits) w.rej(ABORT); this.mgr.waits = []; this.game.clearInteractions(); }
@@ -59,12 +59,13 @@ class Mission001 {
   update(dt) {
     const g = this.game, car = this.car;
     if (this.timeT != null && !this.delivered) g.hud.setTimer(this.elapsed(), this.data.timeLimit);
-    if (car && g.current === car) {
+    const drv = g.current;
+    if (car && drv && (drv === car || drv === g.van)) {
       // professionnalisme : vitesse excessive sur l'aire de trafic, conduite de nuit sans phares
-      const p = car.position, onApron = p.x > L.apron.x0 && p.x < L.apron.x1 && p.z > L.apron.z0 && p.z < -20;
+      const p = drv.position, onApron = p.x > L.apron.x0 && p.x < L.apron.x1 && p.z > L.apron.z0 && p.z < -20;
       this.speedCool -= dt;
-      if (onApron && car.kmh > 45 && this.speedCool <= 0) { this.apronSpeeding++; this.speedCool = 6; g.hud.notify('Sécurité aéroport', 'Vitesse limitée à 40 km/h dans la zone cargo.', 'bad'); }
-      if (g.env.night > 0.6 && !car.lights && car.kmh > 10) this.noLights += dt;
+      if (onApron && drv.kmh > 45 && this.speedCool <= 0) { this.apronSpeeding++; this.speedCool = 6; g.hud.notify('Sécurité aéroport', 'Vitesse limitée à 40 km/h dans la zone cargo.', 'bad'); }
+      if (g.env.night > 0.6 && !drv.lights && drv.kmh > 10) this.noLights += dt;
     }
   }
 
@@ -89,7 +90,7 @@ class Mission001 {
       await g.panels.dialog(`${this.client.name} · ${this.client.title}`, [
         `Bonjour. Vous êtes de ${g.profile.company} ? Parfait.`,
         `Voici ma ${car.name}, coloris ${this.paint.name}. ${this.client.voice}`,
-        `Destination : ${this.dest}. Le vol cargo part dès qu'elle est à bord. Faites l'inspection, je vous remets les clés ensuite.`,
+        `Elle doit être livrée à ${this.dest}. Faites l'inspection, je vous remets les clés, et vous la chargez sur votre remorque.`,
       ]);
       // 3. inspection de départ
       this.obj('Inspectez le véhicule avant la prise en charge', 'Approchez-vous de la voiture', () => car.position);
@@ -103,106 +104,45 @@ class Mission001 {
       g.hud.notify('Clés remises', `${this.client.name} vous confie la ${car.name}. Le chrono démarre.`);
       this.timeT = performance.now();
       car.stats = { harsh: 0, impacts: 0, maxKmh: 0, dist: 0 };
-      // 4. prendre le volant (+ cinématique de prise en charge)
-      this.obj('Prenez le volant', 'F pour monter à bord', () => car.position);
-      await this.until(() => g.current === car);
-      await g.cine.play(this.shotsPickup(car));
-      car.revOverride = 0; car.setLights(g.env.night > 0.5); // rend la main au joueur (moteur pleine puissance)
-      // 5. retour à l'aéroport, zone de réception
-      const rc = L.reception, inRec = () => Math.abs(car.position.x - rc.x) < rc.w / 2 && Math.abs(car.position.z - rc.z) < rc.l / 2;
+      // 4. charger la voiture sur la remorque (treuil)
+      const tr = g.trailer, dest = this.destSite;
+      this.timeT = performance.now(); car.stats = { harsh: 0, impacts: 0, maxKmh: 0, dist: 0 };
       await this.until(() => {
-        const inside = inRec();
-        if (g.current === car) this.obj(inside ? 'Arrêtez-vous et sortez du véhicule' : 'Conduisez jusqu’à la zone de réception VIP', inside ? 'Coupez le moteur (F)' : 'Aéroport · aire cargo · marquage orange', V(rc.x, 0, rc.z));
-        else this.obj(inside ? 'Effectuez l’inspection d’arrivée' : 'Remontez dans la ' + car.name, inside ? '' : 'F pour monter à bord', () => inside ? car.position : car.position);
-        return inside && g.current !== car && car.kmh < 2;
+        if (g.current === car) this.obj('Placez la voiture derrière la remorque', 'Dans l’axe, juste derrière les rampes · puis sortez (F)', () => tr.rearWorld());
+        else if (g.current === g.van) this.obj('Garez le fourgon', 'La voiture doit pouvoir se mettre derrière la remorque · F pour sortir', () => car.position);
+        else this.obj(tr.canLoad(car) ? 'Chargez la voiture au treuil' : 'Montez dans la ' + car.name, tr.canLoad(car) ? 'Arrière de la remorque' : 'Amenez-la derrière la remorque (F)', () => tr.canLoad(car) ? tr.rearWorld() : car.position);
+        return tr.canLoad(car) && !g.current;
+      }).then(() => this.interact(() => tr.rearWorld(), 'Charger la voiture (treuil + sangles)', 2.6, () => tr.canLoad(car) ? null : 'Voiture mal placée ou en mouvement'));
+      g.audio.strap();
+      await tr.load(car);
+      g.hud.notify('Voiture chargée', `${car.name} sanglée sur le plateau. Direction : ${dest.name}.`);
+      // 5. trajet vers B avec le fourgon
+      const destPos = V(dest.car.x, 0, dest.car.z);
+      await this.until(() => {
+        const near = tr.curPos.distanceTo(destPos) < 14;
+        if (g.current === g.van) this.obj(near ? 'Arrêtez-vous et sortez' : `Livrez la voiture : ${dest.name}`, near ? 'Fourgon à l’arrêt · F pour sortir' : 'Fourgon + remorque · attention au poids en freinage', near ? destPos : V(dest.gps.x, 0, dest.gps.z));
+        else this.obj('Remontez dans le fourgon', 'F pour monter à bord', () => g.van.position);
+        return near && !g.current && g.van.kmh < 1;
       });
       this.delivered = true; this.deliverTime = this.elapsed(); g.hud.setTimer(null);
-      // 6. inspection d'arrivée
-      this.obj('Effectuez l’inspection d’arrivée', 'Constat contradictoire avant chargement', () => car.position);
-      await this.interact(() => car.position, 'Inspection d’arrivée', 3.6);
-      const dmg = car.damage - this.startDamage;
-      await g.panels.inspection('Inspection d’arrivée — zone de réception', [
-        ['Carrosserie', dmg < 0.5 ? 'Aucun dommage' : `Dommages ${dmg.toFixed(1)} %`, dmg < 0.5], ['Chocs enregistrés', String(car.stats.impacts), car.stats.impacts === 0],
-        ['Temps de trajet', fmtTime(this.deliverTime) + ' / ' + fmtTime(ms.timeLimit), this.deliverTime <= ms.timeLimit], ['Vitesse maximale', Math.round(car.stats.maxKmh) + ' km/h', car.stats.maxKmh < 200],
-        ['Carburant restant', Math.round(car.fuel / car.def.fuel * 100) + ' %', true],
-      ], 'Valider et préparer le chargement');
-      // 7. ouvrir l'avion
-      const plane = g.plane;
-      this.obj('Ouvrez la soute de l’avion cargo', 'Panneau de commande jaune, à droite du nez de l’avion', () => plane.panelWorld());
-      await this.interact(() => plane.panelWorld(), 'Ouvrir la soute (porte avant + rampe)', 2.4);
-      const op = plane.operate(true, g.audio);
-      const skipped = await g.cine.play(this.shotsOpen(plane), { onSkip: () => { plane.doorT = plane.rampT = 1; } });
-      if (!skipped) await op; else { plane.anim?.res?.(); plane.anim = null; plane.applyDoor(); plane.applyRamp(); plane.panelScreen.emissive.set(0x3ddc97); }
-      g.hud.notify('Soute ouverte', 'Rampe déployée. Montez lentement : 10 km/h maximum.');
-      // 8. charger la voiture
-      const sl = PLANE_DIMS.slot;
-      const inSlot = () => {
-        const lp = plane.toLocal(car.position), f = car.forward().applyQuaternion(plane.group.quaternion.clone().invert());
-        return Math.abs(lp.x) < 0.9 && lp.z < sl.z0 - 1.0 && lp.z > sl.z1 + 1.0 && Math.abs(f.x) < 0.35 && lp.y > PLANE_DIMS.FLOOR - 0.5;
-      };
-      const impacts0 = car.stats.impacts;
-      await this.until(() => {
-        const ok = inSlot();
-        if (g.current === car) this.obj(ok ? 'Véhicule en place : sortez' : 'Chargez la voiture dans la soute', ok ? 'Frein à main serré · F pour sortir' : 'Montez la rampe et arrêtez-vous sur l’emplacement orange', () => plane.worldPoint(0, PLANE_DIMS.FLOOR, (sl.z0 + sl.z1) / 2));
-        else this.obj(ok ? 'Arrimez le véhicule' : 'Montez à bord pour charger la voiture', ok ? '' : 'F pour monter à bord', () => car.position);
-        return ok && g.current !== car && car.kmh < 1;
-      });
-      this.rampImpact = car.stats.impacts - impacts0;
-      // 9. arrimage
-      this.obj('Arrimez le véhicule', '4 sangles à cliquet sur les points d’ancrage', () => car.position);
-      await this.interact(() => car.position, 'Arrimer le véhicule (4 sangles)', 3.3);
-      car.lockTo(plane.group);
-      await g.cine.play(this.shotsStraps(plane, car), { onSkip: () => plane.showStraps(car, 1) });
-      plane.showStraps(car, 1);
-      g.hud.notify('Véhicule arrimé', 'La voiture est solidaire de l’avion.');
-      // 10. fermer
-      const outside = () => {
-        const lp = plane.toLocal(g.player.pos);
-        const inHold = Math.abs(lp.x) < 3.4 && lp.z < PLANE_DIMS.HOLD0 + 0.5 && lp.z > PLANE_DIMS.HOLD1;
-        const onRamp = Math.abs(lp.x) < 2.4 && lp.z > PLANE_DIMS.HOLD0 - 0.5 && lp.z < PLANE_DIMS.HOLD0 + PLANE_DIMS.RAMP_LEN + 1;
-        return !inHold && !onRamp && !g.current;
-      };
-      this.obj('Sortez de la soute et fermez l’avion', 'Panneau de commande à droite du nez', () => plane.panelWorld());
-      await this.interact(() => plane.panelWorld(), 'Fermer la soute', 2.4, () => outside() ? null : 'Dégagez la rampe et la soute avant de fermer');
-      const cl = plane.operate(false, g.audio);
-      const sk2 = await g.cine.play(this.shotsClose(plane), { onSkip: () => { plane.doorT = plane.rampT = 0; } });
-      if (!sk2) await cl; else { plane.anim = null; plane.applyDoor(); plane.applyRamp(); plane.panelScreen.emissive.set(0x2f86ff); }
-      // 11. départ
-      this.obj('', '', null);
-      await g.departure(this.dest);
-      // 12. vol + atterrissage à destination
-      await g.arrival(this.dest);
-      g.hud.notify('Arrivée à ' + this.dest, 'Déchargez la voiture et remettez-la au destinataire.');
-      // 13. ouvrir la soute
-      this.obj('Ouvrez la soute', 'Panneau de commande jaune, à droite du nez de l’avion', () => plane.panelWorld());
-      await this.interact(() => plane.panelWorld(), 'Ouvrir la soute (porte avant + rampe)', 2.4);
-      const op2 = plane.operate(true, g.audio);
-      const sk3 = await g.cine.play(this.shotsOpen(plane), { onSkip: () => { plane.doorT = plane.rampT = 1; } });
-      if (!sk3) await op2; else { plane.anim?.res?.(); plane.anim = null; plane.applyDoor(); plane.applyRamp(); plane.panelScreen.emissive.set(0x3ddc97); }
-      // 14. retirer les sangles
-      this.obj('Retirez les sangles', 'Montez dans la soute, près de la voiture', () => car.position);
-      await this.interact(() => car.position, 'Retirer les 4 sangles', 3.3);
-      g.audio.strap(); plane.showStraps(null); car.unlock();
-      // 15. descendre la rampe et rejoindre le parking Arrivées VIP
-      const ar = L.arrivals, inAr = () => Math.abs(car.position.x - ar.x) < ar.w / 2 && Math.abs(car.position.z - ar.z) < ar.l / 2;
-      const imp1 = car.stats.impacts;
-      await this.until(() => {
-        const inside = inAr();
-        if (g.current === car) this.obj(inside ? 'Arrêtez-vous et sortez du véhicule' : 'Descendez la rampe et garez-vous au parking Arrivées VIP', inside ? 'Coupez le moteur (F)' : 'Marquage bleu devant l’avion · 10 km/h sur la rampe', V(ar.x, 0, ar.z));
-        else this.obj(inside ? 'Remettez la voiture au destinataire' : 'Montez dans la ' + car.name, inside ? '' : 'F pour monter à bord', () => car.position);
-        return inside && g.current !== car && car.kmh < 2;
-      });
-      this.rampImpact += car.stats.impacts - imp1;
-      // 16. remise au destinataire
+      // 6. décharger
+      this.obj('Déchargez la voiture', 'Arrière de la remorque', () => tr.rearWorld());
+      await this.interact(() => tr.rearWorld(), 'Décharger la voiture (treuil)', 2.6, () => g.van.kmh > 1 ? 'Fourgon en mouvement' : null);
+      g.audio.strap();
+      await tr.unload();
+      // 7. remise au destinataire
       const rcpt = { ...pick(CLIENTS.filter(c => c !== this.client)) };
-      g.client.show(rcpt, L.arrivalsClient);
-      this.obj(`Remettez les clés à ${rcpt.name}`, 'Destinataire du véhicule, devant le parking', () => V(L.arrivalsClient.x, 1.6, L.arrivalsClient.z));
-      await this.interact(() => V(L.arrivalsClient.x, 1, L.arrivalsClient.z), `Remettre la ${car.name} à ${rcpt.name}`, 2.8);
+      g.client.show(rcpt, dest.client);
+      const rp = V(dest.client.x, 0, dest.client.z);
+      this.obj(`Remettez les clés à ${rcpt.name}`, `Destinataire · ${dest.name}`, rp);
+      await this.interact(() => rp, `Remettre la ${car.name} à ${rcpt.name}`, 2.8);
+      g.client.lookAt?.(g.player.pos);
       const dmg2 = car.damage - this.startDamage;
-      await g.panels.inspection(`Remise des clés — ${this.dest}`, [
+      await g.panels.inspection(`Livraison — ${dest.name}`, [
         ['Destinataire', rcpt.name, true], ['Carrosserie', dmg2 < 0.5 ? 'Aucun dommage' : `Dommages ${dmg2.toFixed(1)} %`, dmg2 < 0.5],
-        ['Déchargement', this.rampImpact ? `${this.rampImpact} choc(s) sur la rampe` : 'Sans incident', !this.rampImpact],
-        ['Carburant', Math.round(car.fuel / car.def.fuel * 100) + ' %', true], ['Procès-verbal', 'Signé par le destinataire', true],
+        ['Temps de livraison', fmtTime(this.deliverTime) + ' / ' + fmtTime(ms.timeLimit), this.deliverTime <= ms.timeLimit],
+        ['Chocs enregistrés', String(car.stats.impacts), car.stats.impacts === 0],
+        ['Procès-verbal', 'Signé par le destinataire', true],
       ], 'Remettre les clés');
       g.client.agree?.(); g.audio.confirm();
       this.finish();

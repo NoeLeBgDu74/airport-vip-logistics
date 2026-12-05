@@ -1,3 +1,4 @@
+import { fleetTick } from './fleet.js';
 // Entreprise : trésorerie, chiffre d'affaires, dépenses, salaires périodiques, réputation, historique
 export class Company {
   constructor(profile, hooks = {}) { this.p = profile; this.hooks = hooks; this.dayAcc = 0; }
@@ -19,13 +20,14 @@ export class Company {
     this.p.reputation = Math.max(0, Math.min(5, this.p.reputation + delta));
     return delta;
   }
-  // Salaires prélevés à chaque journée de jeu écoulée (employés : prochaine version, la paie fonctionne déjà)
+  // Salaires prélevés à chaque journée de jeu écoulée 
   tick(gameHours) {
-    this.dayAcc += gameHours;
+    this.dayAcc += gameHours; let dayEnded = false;
     if (this.dayAcc >= 24) {
-      this.dayAcc -= 24;
+      this.dayAcc -= 24; dayEnded = true;
       const total = this.p.employees.reduce((s, e) => s + (e.salary || 0), 0);
       if (total > 0) this.expense(total, 'Salaires journaliers', 'salaries');
     }
+    fleetTick(this, gameHours, dayEnded); // moyens de transport achetés : livraisons automatiques + entretien
   }
 }

@@ -13,6 +13,7 @@ import { CargoPlane, PLANE_DIMS } from '../world/cargoPlane.js';
 import { Ambient } from '../world/ambient.js';
 import { L } from '../world/layout.js';
 import { Vehicle } from '../vehicles/vehicle.js';
+import { Trailer } from '../vehicles/trailer.js';
 import { Player, makeCharacter } from '../player/player.js';
 import { CameraRig } from '../player/cameraRig.js';
 import { Cinematics, V } from './cinematics.js';
@@ -76,6 +77,7 @@ export class Game {
     step(0.6, 'Véhicules');
     // fourgon de service : vrai modèle (Mercedes Sprinter) ; repli sur le modèle procédural si le fichier manque
     this.van = await Vehicle.create(this, 'van_sprinter', { x: L.van.x, z: L.van.z, yaw: L.van.yaw }).catch(e => { console.warn('[AVL] Sprinter indisponible', e); return Vehicle.create(this, 'van_newgen', { x: L.van.x, z: L.van.z, yaw: L.van.yaw }); });
+    this.trailer = new Trailer(this, this.van); this.van.trailer = this.trailer; // remorque porte-voiture attelée
     this.displayCars = [];
     for (const [i, [x, z]] of ctx.storageSlots.entries()) this.displayCars.push(await Vehicle.create(this, 'ferrari_458', { static: true, x, z, yaw: Math.PI, paint: PAINTS[(i + 1) % PAINTS.length].color }));
     for (const [i, [x, z, yaw]] of ctx.showroomSlots.entries()) this.displayCars.push(await Vehicle.create(this, 'ferrari_458', { static: true, x, z, yaw, paint: [0xc8102e, 0xf0f0f0, 0x101215, 0x1f4fb8][i] }));
@@ -190,13 +192,18 @@ export class Game {
     const car = await Vehicle.create(this, id, { x: at.x, z: at.z, yaw: at.yaw, paint });
     car.sound = this.audio.createCarEngine(car.def.sound, car.def.soundId || id);
     car.onImpact = (v, mag, dmg) => { this.audio.impact(mag / 3.6); if (this.current === v && dmg > 1) this.hud.notify('Choc', `${v.name} endommagée (−${dmg.toFixed(1)} %)`, 'bad'); };
-    this.van.onImpact = (v, mag) => this.audio.impact(mag / 3.6);
+    this.van.onImpact = (v, mag, dmg) => {
+      this.audio.impact(mag / 3.6);
+      const c = this.trailer?.cargo; // un choc du fourgon secoue la voiture sanglée sur la remorque
+      if (c) { c.stats.impacts++; const d = dmg * 0.6; c.damage = Math.min(100, c.damage + d); if (d > 1) this.hud.notify('Choc', `${c.name} secouée sur la remorque (−${d.toFixed(1)} %)`, 'bad'); }
+    };
     this.missionCar = car;
     if (car.placeholder) console.info('[AVL] ' + car.def.placeholderNote);
     return car;
   }
   resetMissionWorld() {
     if (this.current === this.missionCar && this.missionCar) this.exitVehicle(true);
+    this.trailer?.clear();
     this.missionCar?.dispose(); this.missionCar = null;
     this.client.hide(); this.clearInteractions();
     const p = this.plane; p.anim = null; p.doorT = 0; p.rampT = 0; p.applyDoor(); p.applyRamp(); p.showStraps(null); p.setPose(L.stand.x, 0, L.stand.z, 0); p.gear.visible = true; p.engineSpin = 0; p.panelScreen.emissive.set(0x2f86ff);
@@ -230,7 +237,7 @@ export class Game {
     this.hud.notify('Pas de place', 'Aucun emplacement libre ici : avancez dans un endroit dégagé.', 'bad');
   }
   enterVehicle(v) {
-    if (v.locked) return this.hud.notify('Véhicule arrimé', 'La voiture est sanglée dans la soute.');
+    if (v.locked) return this.hud.notify('Véhicule arrimé', 'La voiture est sanglée sur la remorque : déchargez-la d’abord.');
     if (v === this.missionCar && !v.keysGiven) return this.hud.notify('Véhicule verrouillé', 'Le client doit d’abord vous remettre les clés (inspection de départ).', 'bad');
     this.current = v; v.driver = this.player; v.input = { throttle: 0, brake: 0, steer: 0, handbrake: false };
     this.player.setActive(false); this.audio.door(true);
@@ -275,12 +282,13 @@ export class Game {
       // physique à pas fixe
       this.acc += dt; let n = 0;
       while (this.acc >= this.phys.step && n < 5) {
-        for (const veh of this.drivables()) veh.step(this.phys.step);
+        for (const veh of this.drivables()) { veh.step(this.phys.step); if (veh === this.van) this.trailer?.step(this.phys.step); }
         this.phys.world.step(); this.acc -= this.phys.step; n++;
       }
       if (n >= 5) this.acc = 0;
       const alpha = this.acc / this.phys.step;
       for (const veh of this.drivables()) veh.render(alpha, dt);
+      this.trailer?.render(alpha, dt);
       this.plane.update(dt, this.time); this.plane2.update(dt, this.time);
       this.ambient.update(dt, this.time); this.client.update(dt);
       if (this.profile && st !== 'menu') { this.profile.playtime += dt; this.company.tick(dt * this.env.speed * (this.env.cycle ? 1 : 0)); }
