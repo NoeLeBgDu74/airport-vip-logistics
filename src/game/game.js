@@ -24,8 +24,9 @@ import { HUD } from '../ui/hud.js';
 import { Panels } from '../ui/panels.js';
 import { Menu } from '../ui/menu.js';
 
-const KEYS_FOOT = '<kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd>Se déplacer<kbd>Maj</kbd>Courir<kbd>E</kbd>Interagir<kbd>F</kbd>Véhicule<kbd>G</kbd>Appeler le fourgon<kbd>V</kbd>Vue<kbd>Tab</kbd>Tablette<kbd>Échap</kbd>Pause';
-const KEYS_CAR = '<kbd>Z</kbd>Accélérer<kbd>S</kbd>Freiner / arrière<kbd>Q</kbd><kbd>D</kbd>Diriger<kbd>Espace</kbd>Frein à main<kbd>L</kbd>Phares<kbd>V</kbd>Vue<kbd>R</kbd>Redresser<kbd>F</kbd>Sortir';
+// Aides de commandes : [touches clavier, boutons manette, action]
+const KEYS_FOOT = [[['Z', 'Q', 'S', 'D'], ['Stick G'], 'Se déplacer'], [['Maj'], ['L3'], 'Courir'], [['E'], ['A'], 'Interagir'], [['F'], ['B'], 'Véhicule'], [['G'], ['Y'], 'Appeler le fourgon'], [['V'], ['RB'], 'Vue'], [['Tab'], ['View ⧉'], 'Tablette'], [['H'], ['▼'], 'Aide']];
+const KEYS_CAR = [[['Z'], ['RT'], 'Accélérer'], [['S'], ['LT'], 'Freiner / arrière'], [['Q', 'D'], ['Stick G'], 'Diriger'], [['Espace'], ['X'], 'Frein à main'], [['L'], ['LB'], 'Phares'], [['V'], ['RB'], 'Vue'], [['F'], ['B'], 'Sortir'], [['H'], ['▼'], 'Aide']];
 
 class ClientNPC {
   constructor(game) { this.game = game; }
@@ -51,6 +52,7 @@ export class Game {
     this.scene = engine.scene; this.state = 'boot'; this.time = 0; this.acc = 0;
     this.interactions = []; this.current = null; this.missionCar = null; this.profile = null;
     this.hud = new HUD(this); this.panels = new Panels(this); this.menu = new Menu(this);
+    this.input.onDevice = (d, connected) => this.hud.deviceChanged(d, connected);
     this.cine = new Cinematics(this);
     this.panels.onPanelClosed = () => { if (this.state === 'play' && !this.cine.playing) this.input.lock(); };
   }
@@ -282,6 +284,7 @@ export class Game {
   update(dt) {
     dt = Math.min(dt, 0.1); this.time += dt;
     const inp = this.input, st = this.state;
+    inp.poll(dt); this.uiNav();
     if (st === 'menu') this.updateMenuCam(dt);
     if (st === 'play') this.handleKeys(dt);
     const uiBlock = this.panels.open && this.panels.open !== 'dialog' ? this.panels.open : (this.panels.open === 'dialog' ? 'dialog' : null);
@@ -291,9 +294,10 @@ export class Game {
       const v = this.current;
       if (v) {
         const drive = st === 'play' && !uiBlock && !this.cine.playing;
-        v.input.throttle = drive && inp.key('KeyW', 'ArrowUp') ? 1 : 0;
-        v.input.brake = drive && inp.key('KeyS', 'ArrowDown') ? 1 : 0;
-        v.input.steer = drive ? (inp.key('KeyA', 'ArrowLeft') ? 1 : 0) - (inp.key('KeyD', 'ArrowRight') ? 1 : 0) : 0;
+        const d = inp.drive(); // clavier ou gâchettes / stick analogiques
+        v.input.throttle = drive ? d.throttle : 0;
+        v.input.brake = drive ? d.brake : 0;
+        v.input.steer = drive ? d.steer : 0;
         v.input.handbrake = !drive ? true : inp.key('Space');
       } else if (st === 'play' && this.player.collider.isEnabled()) {
         this.player.update(dt, inp, this.rig.yaw, !!uiBlock || this.cine.playing);
@@ -319,12 +323,34 @@ export class Game {
     }
     // caméra
     const m = inp.mouse();
-    if (this.cine.playing) { if (inp.hit('Space', 'Escape')) this.cine.skip(); this.cine.update(dt); }
+    if (this.cine.playing) { if (inp.hit('Space', 'Escape', 'KeyE')) this.cine.skip(); this.cine.update(dt); }
     else if (st === 'play' && !frozen) this.rig.update(dt, uiBlock ? { x: 0, y: 0 } : m, uiBlock ? 0 : inp.wheel, { vehicle: this.current, player: this.current ? null : this.player });
-    if (st === 'play') { this.hud.update(dt); this.updatePrompt(); this.hud.keys(this.current ? KEYS_CAR : KEYS_FOOT); }
+    if (st === 'play') { this.hud.update(dt); this.updatePrompt(); this.hud.keys(this.current ? KEYS_CAR : KEYS_FOOT, inp.usingPad); }
     this.hud.root.style.opacity = this.cine.playing ? '0' : '1';
     this.engine.render();
     inp.endFrame();
+  }
+
+  // Navigation des menus à la manette : croix / stick = déplacer la sélection, A = valider, B = retour
+  uiNav() {
+    const inp = this.input; if (!inp.usingPad) return;
+    const ov = document.getElementById('overlay'), menu = document.getElementById('menu');
+    const box = ov && !ov.classList.contains('hidden') ? ov : (this.state === 'menu' && menu && !menu.classList.contains('hidden') ? menu : null);
+    if (!box) return;
+    const items = [...box.querySelectorAll('button:not([disabled]), [data-slot], input, select')].filter(e => e.offsetParent !== null);
+    if (!items.length) return;
+    let i = items.indexOf(document.activeElement);
+    const move = k => { i = i < 0 ? 0 : (i + k + items.length) % items.length; items[i].focus(); items[i].scrollIntoView?.({ block: 'nearest' }); this.audio.click?.(); };
+    if (inp.hit('PadDown', 'PadRight', 'NavDown', 'NavRight')) move(1);
+    if (inp.hit('PadUp', 'PadLeft', 'NavUp', 'NavLeft')) move(-1);
+    if (inp.hit('KeyE')) {
+      const el = i >= 0 ? items[i] : (box.querySelector('.btn.primary:not([disabled])') || items[0]);
+      if (el && el.tagName !== 'INPUT') el.click();
+    }
+    if (inp.hit('KeyF')) { // B : retour
+      const back = box.querySelector('#tClose, #pResume, [data-back], .back');
+      if (back) back.click(); else if (this.panels.open && this.panels.open !== 'dialog') this.panels.close();
+    }
   }
 
   handleKeys() {
@@ -334,6 +360,7 @@ export class Game {
     if (inp.hit('Tab')) { if (p.open === 'tablet') { p.close(); this.input.lock(); } else if (!p.open) { this.input.unlock(); p.tablet(); } return; }
     if (inp.hit('Escape')) { if (p.open && p.open !== 'dialog') { p.close(); } else if (!p.open) { this.input.unlock(); p.pause(); } return; }
     if (p.open) return;
+    if (inp.hit('KeyH', 'PadDown')) this.hud.toggleHelp(!!this.current, inp.usingPad);
     if (inp.hit('KeyV')) this.rig.toggleView(!!this.current);
     if (inp.hit('KeyG') && !this.current) this.callVan();
     if (inp.hit('KeyF')) { if (this.current) this.exitVehicle(); else { const v = this.nearestVehicle(); if (v) this.enterVehicle(v); } }

@@ -33,6 +33,11 @@ let last = performance.now(), ready = false;
 function frame(now) {
   const dt = (now - last) / 1000; last = now;
   if (ready) game.update(dt);
+  else { // écrans de démarrage : A / Menu de la manette = « appuyez sur une touche »
+    input.poll(Math.min(dt, 0.1));
+    if (input.hit('KeyE', 'Escape', 'Space')) dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ' }));
+    input.endFrame();
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
