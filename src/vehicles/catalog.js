@@ -69,7 +69,7 @@ Object.assign(CATALOG, {
     paintMats: ['bodypaint'], credit: ['Mersedes-Benz G63 AMG', 'Black Snow', 'https://sketchfab.com/3d-models/none-e5e2a1d2238048a1a494b3df983c16bb'] }),
   porsche_gt3: car('porsche-911-gt3', { name: 'Porsche 911 GT3', brand: 'Porsche', category: 'sport', value: 190000, paint: 0xeeeeea, length: 4.57, wheelR: 0.34, mass: 1435, power: 375000, fmax: 1.15, vmax: 318, redline: 9000, grip: 2.8, steer: 0.5, susp: SPORT, sound: SND.f6,
     credit: ['Porsche 911 GT3', 'ChevroletSS', 'https://sketchfab.com/3d-models/none-78d5c47ab2554c2592b7e499179a0792'] }),
-  mclaren_720s: car('mclaren-720s', { name: 'McLaren 720S', brand: 'McLaren', value: 300000, paint: 0xf28c00, length: 4.54, wheelR: 0.345, mass: 1420, power: 530000, fmax: 1.15, vmax: 341, redline: 8200, grip: 2.75, steer: 0.5, susp: SPORT, sound: SND.v8t,
+  mclaren_720s: car('mclaren-720s', { name: 'McLaren 720S', brand: 'McLaren', value: 300000, paint: 0xf28c00, length: 4.54, wheelR: 0.345, flip: true, mass: 1420, power: 530000, fmax: 1.15, vmax: 341, redline: 8200, grip: 2.75, steer: 0.5, susp: SPORT, sound: SND.v8t,
     paintMats: ['body'], credit: ['2017 Mclaren 720s', '_shobh19', 'https://sketchfab.com/3d-models/f7bece69400f4640a4a3be746b44998b'] }),
   bugatti_chiron: car('bugatti-chiron', { flip: true, name: 'Bugatti Chiron Profilée', brand: 'Bugatti', category: 'hypercar', value: 3500000, paint: 0x1f3f8f, length: 4.54, wheelR: 0.36, mass: 1995, power: 1100000, fmax: 1.3, vmax: 380, redline: 6900, grip: 3.0, steer: 0.46, awd: true, susp: SPORT, sound: SND.w16, fuel: 100,
     paintMats: ['Meshpart128Mtl'], credit: ['2023 Bugatti Chiron Profilee', 'DisneyCars', 'https://sketchfab.com/3d-models/6da5092ee455446cb050e4c6b4a3ac05'] }),

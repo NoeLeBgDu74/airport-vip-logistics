@@ -49,7 +49,8 @@ export function buildVan(def) {
 
 // Habitacle (visible en vue intérieure) : la coque extérieure n'a qu'une face, on voit donc à travers depuis
 // l'intérieur ; on referme la cabine sans boucher les vitres (pare-brise z 1.45→2.2, vitres latérales z 0.28→1.43, y 1.62→2.34)
-export function buildCab(def, half, trim) {
+// inner = true : pour un modèle 3D qui a déjà sa carrosserie (Sprinter GLB) : uniquement ce qui est DANS l'habitacle
+export function buildCab(def, half, trim, inner = false) {
   const c = new THREE.Group(); c.name = 'cab';
   const dark = new THREE.MeshStandardMaterial({ color: 0x1b1e22, roughness: 0.85 });
   const liner = new THREE.MeshStandardMaterial({ color: 0x5b5f66, roughness: 0.95 });
@@ -58,22 +59,22 @@ export function buildCab(def, half, trim) {
   const box = (w, h, d, x, y, z, m = dark, rx = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.x = rx; c.add(b); return b; };
   const iw = half * 2 - 0.12;
   box(iw, 0.06, 1.9, 0, 0.62, 1.15);                          // plancher
-  box(iw, 0.04, 1.2, 0, 2.6, 0.85, liner);                    // pavillon
-  box(iw, 0.26, 0.5, 0, 2.5, 1.55, liner, 0.35);              // haut de pare-brise
-  box(iw, 0.42, 0.62, 0, 1.3, 1.8);                           // tableau de bord
-  box(iw, 0.05, 0.6, 0, 1.53, 1.85, dark, -0.12);             // dessus de planche
+  if (!inner) box(iw, 0.04, 1.2, 0, 2.6, 0.85, liner);                    // pavillon
+  if (!inner) box(iw, 0.26, 0.5, 0, 2.5, 1.55, liner, 0.35);              // haut de pare-brise
+  if (inner) box(iw * 0.92, 0.4, 0.26, 0, 1.3, 1.62); else box(iw, 0.42, 0.62, 0, 1.3, 1.8); // tableau de bord (raccourci dans le Sprinter : sinon il traverse le capot)
+  if (inner) box(iw * 0.92, 0.04, 0.26, 0, 1.51, 1.62, dark, -0.12); else box(iw, 0.05, 0.6, 0, 1.53, 1.85, dark, -0.12); // dessus de planche
   box(0.42, 0.18, 0.08, 0.45, 1.52, 1.56);                    // bloc compteurs
   box(0.3, 0.17, 0.02, -0.05, 1.43, 1.5, screen);             // écran central
   box(iw, 1.0, 0.04, 0, 1.15, 0.2, liner);                    // cloison basse
-  box(iw, 0.62, 0.04, 0, 2.3, 0.2, liner);                    // cloison haute
-  box(iw * 0.5, 0.25, 0.03, 0, 1.78, 0.22, trim);             // vitre de cloison (teintée)
+  if (!inner) box(iw, 0.62, 0.04, 0, 2.3, 0.2, liner);                    // cloison haute
+  if (!inner) box(iw * 0.5, 0.25, 0.03, 0, 1.78, 0.22, trim);             // vitre de cloison (teintée)
   for (const sx of [-1, 1]) {
     const x = sx * (half - 0.04);
-    box(0.05, 1.0, 1.75, x, 1.12, 1.1);                       // contre-porte
-    box(0.05, 0.3, 1.2, x, 2.47, 0.85, liner);                // au-dessus des vitres
-    box(0.07, 0.75, 0.12, x, 2.0, 0.24);                      // montant B
-    box(0.08, 1.05, 0.1, x * 0.985, 1.98, 1.78, dark, -0.9);  // montant A
-    box(0.07, 0.78, 0.42, x, 1.98, 1.62);                     // custode avant
+    if (!inner) box(0.05, 1.0, 1.75, x, 1.12, 1.1);                       // contre-porte
+    if (!inner) box(0.05, 0.3, 1.2, x, 2.47, 0.85, liner);                // au-dessus des vitres
+    if (!inner) box(0.07, 0.75, 0.12, x, 2.0, 0.24);                      // montant B
+    if (!inner) box(0.08, 1.05, 0.1, x * 0.985, 1.98, 1.78, dark, -0.9);  // montant A
+    if (!inner) box(0.07, 0.78, 0.42, x, 1.98, 1.62);                     // custode avant
     // sièges
     box(0.5, 0.14, 0.5, sx * 0.45, 0.98, 0.72, seatM);
     box(0.5, 0.75, 0.12, sx * 0.45, 1.42, 0.42, seatM, -0.18);
